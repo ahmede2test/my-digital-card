@@ -59,7 +59,6 @@ export const INITIAL_ACADEMY_PROJECT: Project = {
   description:
     "A platform for academies to manage courses, teachers, schedules, assessments, and student progress in one workspace, with messaging and an AI assistant.",
   technologies: ["EdTech", "Academy Management", "AI Assistant"],
-  // Screenshot attachment was not present in the workspace for this edit; add it from Admin.
   images: [],
   demoUrl: "https://academyosai.online/",
   demoLabel: "Visit Website",
@@ -124,6 +123,7 @@ export function getProjects(
     const academy: Project = {
       ...existingAcademy,
       ...INITIAL_ACADEMY_PROJECT,
+      id: existingAcademy.id,
       images: getProjectImages(existingAcademy),
       githubUrl: existingAcademy.githubUrl || "",
     };

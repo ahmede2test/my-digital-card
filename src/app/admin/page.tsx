@@ -6,6 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getProjectImages, getProjects, type Profile, type Project } from "@/lib/profile";
 import { uploadPendingProjectImages } from "@/lib/upload-project-images";
+import { includePendingProjectImageUrls, isValidProjectImageUrl } from "@/lib/project-image-urls";
 import {
   Save,
   Plus,
@@ -256,6 +257,7 @@ export default function AdminPage() {
     setForm((prev) => ({ ...prev, projects: prev.projects.filter((project) => project.id !== projectId) }));
     setProjectImageFiles((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
     setProjectImagePreviews((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
+    setProjectImageUrlDrafts((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
   }
 
   function moveProject(projectId: string, direction: -1 | 1) {
@@ -302,6 +304,10 @@ export default function AdminPage() {
   function addProjectImageUrl(projectId: string) {
     const imageUrl = (projectImageUrlDrafts[projectId] || "").trim();
     if (!imageUrl) return;
+    if (!isValidProjectImageUrl(imageUrl)) {
+      setMessage("Enter a valid http(s) image URL or a root-relative path such as /uploads/image.png.");
+      return;
+    }
     const project = form.projects.find((item) => item.id === projectId);
     if (!project) return;
     updateProjectImages(projectId, [...getProjectImages(project), imageUrl]);
@@ -419,6 +425,11 @@ export default function AdminPage() {
 
   async function handleSave() {
     if (saveInProgressRef.current || saving || uploadingProjectId) return;
+    const urlDrafts = includePendingProjectImageUrls(form.projects, projectImageUrlDrafts);
+    if (urlDrafts.error) {
+      setMessage(urlDrafts.error);
+      return;
+    }
     if (form.projects.some((project) => !project.title.trim())) {
       setMessage("Give each project a title or remove the empty project before saving.");
       return;
@@ -430,7 +441,7 @@ export default function AdminPage() {
     const saveForm: EditableProfile = {
       ...form,
       links: { ...form.links },
-      projects: form.projects.map((project) => ({ ...project, images: getProjectImages(project) })),
+      projects: urlDrafts.projects.map((project) => ({ ...project, images: getProjectImages(project) })),
     };
     const totalFiles = Object.values(projectImageFiles).reduce((total, files) => total + files.length, 0);
 
@@ -490,6 +501,7 @@ export default function AdminPage() {
 
       setProfile(result.profile);
       setForm(profileToForm(result.profile));
+      setProjectImageUrlDrafts({});
       setMessage("Profile and project images saved successfully!");
     } catch (error) {
       setMessage(error instanceof Error

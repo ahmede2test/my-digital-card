@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, MissingDatabaseUrlError } from "@/db";
 import { profileTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getProjects, UPDATED_BIO } from "@/lib/profile";
+import { getProjects, type Project, UPDATED_BIO } from "@/lib/profile";
+import { projectImageListsMatch } from "@/lib/project-image-urls";
 
 const LEGACY_SEED_BIO =
   "Architecting and developing smart, high-performance mobile applications with premium, user-centric UI/UX design layouts. Explore my professional networks and connect with me directly.";
@@ -18,6 +19,12 @@ function profileResponse(profile: (typeof profileTable.$inferSelect) | undefined
       featuredProject: profile.links?.featuredProject,
     }),
   };
+}
+
+function verifiedProfileResponse(profile: (typeof profileTable.$inferSelect) | undefined, projects: Project[]) {
+  const responseProfile = profileResponse(profile);
+  if (!responseProfile || !projectImageListsMatch(projects, responseProfile.projects)) return null;
+  return responseProfile;
 }
 
 export async function GET() {
@@ -65,7 +72,13 @@ export async function POST(request: NextRequest) {
 
     if (profiles.length === 0) {
       const [newProfile] = await getDb().insert(profileTable).values(values).returning();
-      return NextResponse.json({ profile: profileResponse(newProfile) }, { status: 201 });
+      if (!newProfile) return NextResponse.json({ error: "Profile insert returned no row." }, { status: 500 });
+      const [readbackProfile] = await getDb().select().from(profileTable).where(eq(profileTable.id, newProfile.id)).limit(1);
+      const responseProfile = verifiedProfileResponse(readbackProfile, projects);
+      if (!responseProfile) {
+        return NextResponse.json({ error: "Profile save verification failed: the database readback did not preserve every submitted project image and its order." }, { status: 500 });
+      }
+      return NextResponse.json({ profile: responseProfile }, { status: 201 });
     }
 
     const [updatedProfile] = await getDb()
@@ -73,7 +86,13 @@ export async function POST(request: NextRequest) {
       .set({ ...values, updatedAt: new Date() })
       .where(eq(profileTable.id, profiles[0].id))
       .returning();
-    return NextResponse.json({ profile: profileResponse(updatedProfile) }, { status: 200 });
+    if (!updatedProfile) return NextResponse.json({ error: "Profile update returned no row." }, { status: 500 });
+    const [readbackProfile] = await getDb().select().from(profileTable).where(eq(profileTable.id, updatedProfile.id)).limit(1);
+    const responseProfile = verifiedProfileResponse(readbackProfile, projects);
+    if (!responseProfile) {
+      return NextResponse.json({ error: "Profile save verification failed: the database readback did not preserve every submitted project image and its order." }, { status: 500 });
+    }
+    return NextResponse.json({ profile: responseProfile }, { status: 200 });
   } catch (error) {
     if (error instanceof MissingDatabaseUrlError) return NextResponse.json({ error: error.message }, { status: 503 });
     console.error("Error saving profile");
