@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
+import { getDb, MissingDatabaseUrlError } from "@/db";
 import { profileTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getProjects, UPDATED_BIO } from "@/lib/profile";
@@ -22,18 +22,19 @@ function profileResponse(profile: (typeof profileTable.$inferSelect) | undefined
 
 export async function GET() {
   try {
-    const profiles = await db.select().from(profileTable).limit(1);
+    const profiles = await getDb().select().from(profileTable).limit(1);
     return NextResponse.json({ profile: profileResponse(profiles[0]) }, { status: 200 });
   } catch (error) {
-    console.error("Error fetching profile:", error);
-    return NextResponse.json({ error: "Failed to fetch profile" }, { status: 500 });
+    if (error instanceof MissingDatabaseUrlError) return NextResponse.json({ error: error.message }, { status: 503 });
+    console.error("Error fetching profile");
+    return NextResponse.json({ error: "Failed to fetch profile. Check the Preview database connection." }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const profiles = await db.select().from(profileTable).limit(1);
+    const profiles = await getDb().select().from(profileTable).limit(1);
     const links = { ...(body.links || {}) };
     const projects = Array.isArray(body.projects)
       ? body.projects
@@ -63,18 +64,19 @@ export async function POST(request: NextRequest) {
     };
 
     if (profiles.length === 0) {
-      const [newProfile] = await db.insert(profileTable).values(values).returning();
+      const [newProfile] = await getDb().insert(profileTable).values(values).returning();
       return NextResponse.json({ profile: profileResponse(newProfile) }, { status: 201 });
     }
 
-    const [updatedProfile] = await db
+    const [updatedProfile] = await getDb()
       .update(profileTable)
       .set({ ...values, updatedAt: new Date() })
       .where(eq(profileTable.id, profiles[0].id))
       .returning();
     return NextResponse.json({ profile: profileResponse(updatedProfile) }, { status: 200 });
   } catch (error) {
-    console.error("Error saving profile:", error);
-    return NextResponse.json({ error: "Failed to save profile" }, { status: 500 });
+    if (error instanceof MissingDatabaseUrlError) return NextResponse.json({ error: error.message }, { status: 503 });
+    console.error("Error saving profile");
+    return NextResponse.json({ error: "Failed to save profile. Check the Preview database connection." }, { status: 500 });
   }
 }

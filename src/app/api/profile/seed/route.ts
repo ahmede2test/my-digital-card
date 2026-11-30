@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import { db } from "@/db";
+import { getDb, MissingDatabaseUrlError } from "@/db";
 import { profileTable } from "@/db/schema";
 import { INITIAL_ACADEMY_PROJECT, UPDATED_BIO } from "@/lib/profile";
 
 export async function POST() {
   try {
-    const existing = await db.select().from(profileTable).limit(1);
+    const existing = await getDb().select().from(profileTable).limit(1);
     if (existing.length > 0) {
       return NextResponse.json({ message: "Profile already exists", profile: existing[0] }, { status: 200 });
     }
 
-    const [profile] = await db
+    const [profile] = await getDb()
       .insert(profileTable)
       .values({
         name: "Eng. Ahmed Osman",
@@ -37,7 +37,8 @@ export async function POST() {
 
     return NextResponse.json({ message: "Profile seeded", profile }, { status: 201 });
   } catch (error) {
-    console.error("Error seeding profile:", error);
-    return NextResponse.json({ error: "Failed to seed profile" }, { status: 500 });
+    if (error instanceof MissingDatabaseUrlError) return NextResponse.json({ error: error.message }, { status: 503 });
+    console.error("Error seeding profile");
+    return NextResponse.json({ error: "Failed to seed profile. Check the Preview database connection." }, { status: 500 });
   }
 }

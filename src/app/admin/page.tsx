@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getProjectImages, getProjects, type Profile, type Project } from "@/lib/profile";
+import { uploadPendingProjectImages } from "@/lib/upload-project-images";
 import {
   Save,
   Plus,
@@ -184,6 +185,7 @@ export default function AdminPage() {
   const [uploadingProjectId, setUploadingProjectId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const saveInProgressRef = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -306,56 +308,65 @@ export default function AdminPage() {
     setProjectImageUrlDrafts((previous) => ({ ...previous, [projectId]: "" }));
   }
 
+  async function uploadProjectImageFile(file: File): Promise<string> {
+    const data = new FormData();
+    data.append("file", file);
+    const response = await fetch("/api/upload", { method: "POST", body: data });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.url) {
+      throw new Error(result.error || `Image upload failed (HTTP ${response.status}).`);
+    }
+    return result.url as string;
+  }
+
   async function uploadProjectImages(projectId: string) {
     const files = projectImageFiles[projectId] || [];
-    if (!files.length) return;
+    if (!files.length || uploadingProjectId || saving) return;
     setUploadingProjectId(projectId);
     const uploaded: string[] = [];
-    const failedFiles: File[] = [];
-    const failedPreviews: string[] = [];
     const previews = projectImagePreviews[projectId] || [];
+    let failedIndex = -1;
+    let failureMessage = "";
     for (const [index, file] of files.entries()) {
+      setMessage(`Uploading project images (${index + 1}/${files.length})…`);
       try {
-        const data = new FormData();
-        data.append("file", file);
-        const response = await fetch("/api/upload", { method: "POST", body: data });
-        const result = await response.json();
-        if (!response.ok || !result.url) throw new Error(result.error || "Upload failed.");
-        uploaded.push(result.url);
+        uploaded.push(await uploadProjectImageFile(file));
         if (previews[index]) URL.revokeObjectURL(previews[index]);
-      } catch {
-        failedFiles.push(file);
-        failedPreviews.push(previews[index] || URL.createObjectURL(file));
+      } catch (error) {
+        failedIndex = index;
+        failureMessage = error instanceof Error ? error.message : "Image upload failed.";
+        break;
       }
     }
     if (uploaded.length) {
       const current = form.projects.find((item) => item.id === projectId);
       updateProjectImages(projectId, [...(current ? getProjectImages(current) : []), ...uploaded]);
     }
+    const failedFiles = failedIndex < 0 ? [] : files.slice(failedIndex);
+    const failedPreviews = failedIndex < 0 ? [] : previews.slice(failedIndex);
     setProjectImageFiles((previous) => ({ ...previous, [projectId]: failedFiles }));
     setProjectImagePreviews((previous) => ({ ...previous, [projectId]: failedPreviews }));
-    setMessage(failedFiles.length ? `${uploaded.length} image(s) uploaded; ${failedFiles.length} failed. Retry the remaining images.` : `${uploaded.length} project image(s) uploaded.`);
+    setMessage(failedIndex >= 0
+      ? `${failureMessage} ${failedFiles.length} image(s) remain selected; uploaded images were kept in order.`
+      : `${uploaded.length} project image(s) uploaded.`);
     setUploadingProjectId(null);
   }
 
   async function replaceProjectImage(projectId: string, index: number, file?: File) {
-    if (!file) return;
+    if (!file || uploadingProjectId || saving) return;
     setUploadingProjectId(projectId);
+    setMessage("Uploading replacement image…");
     try {
-      const data = new FormData();
-      data.append("file", file);
-      const response = await fetch("/api/upload", { method: "POST", body: data });
-      const result = await response.json();
-      if (!response.ok || !result.url) throw new Error(result.error || "Upload failed.");
+      const url = await uploadProjectImageFile(file);
       const project = form.projects.find((item) => item.id === projectId);
       if (project) {
         const images = getProjectImages(project);
-        images[index] = result.url;
+        images[index] = url;
         updateProjectImages(projectId, images);
       }
-      setMessage("Project image replaced.");
+      setMessage("Replacement image uploaded. Save changes to publish it.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Project image replacement failed.");
+      setMessage(error instanceof Error ? error.message : "Image upload failed. Your project edits are still here; retry the upload.");
     } finally {
       setUploadingProjectId(null);
     }
@@ -407,34 +418,86 @@ export default function AdminPage() {
   }
 
   async function handleSave() {
-    if (Object.values(projectImageFiles).some((files) => files.length > 0)) {
-      setMessage("Upload or remove the selected project images before saving.");
-      return;
-    }
+    if (saveInProgressRef.current || saving || uploadingProjectId) return;
     if (form.projects.some((project) => !project.title.trim())) {
       setMessage("Give each project a title or remove the empty project before saving.");
       return;
     }
+
+    saveInProgressRef.current = true;
     setSaving(true);
     setMessage("");
+    const saveForm: EditableProfile = {
+      ...form,
+      links: { ...form.links },
+      projects: form.projects.map((project) => ({ ...project, images: getProjectImages(project) })),
+    };
+    const totalFiles = Object.values(projectImageFiles).reduce((total, files) => total + files.length, 0);
+
     try {
-      const res = await fetch("/api/profile", {
+      if (totalFiles > 0) {
+        const uploaded = await uploadPendingProjectImages(
+          saveForm.projects,
+          projectImageFiles,
+          uploadProjectImageFile,
+          ({ completed, total }) => setMessage(`Uploading project images (${completed}/${total})…`),
+        );
+        saveForm.projects = uploaded.projects;
+
+        for (const [projectId, selectedFiles] of Object.entries(projectImageFiles)) {
+          if (!selectedFiles.length) continue;
+          const completedForProject = uploaded.uploadedCounts[projectId] || 0;
+          const previews = projectImagePreviews[projectId] || [];
+          previews.slice(0, completedForProject).forEach((preview) => URL.revokeObjectURL(preview));
+          setProjectImageFiles((previous) => ({
+            ...previous,
+            [projectId]: uploaded.remainingFiles[projectId] || [],
+          }));
+          setProjectImagePreviews((previous) => ({
+            ...previous,
+            [projectId]: previews.slice(completedForProject),
+          }));
+        }
+
+        // Keep uploaded URLs in the form even if a later upload or profile save fails.
+        setForm((previous) => ({
+          ...previous,
+          projects: previous.projects.map((project) => {
+            const uploadedProject = uploaded.projects.find((item) => item.id === project.id);
+            return uploadedProject && (uploaded.uploadedCounts[project.id] || 0) > 0
+              ? { ...project, images: getProjectImages(uploadedProject), imageUrl: undefined }
+              : project;
+          }),
+        }));
+
+        if (uploaded.error) {
+          const remaining = Object.values(uploaded.remainingFiles).reduce((count, files) => count + files.length, 0);
+          setMessage(`${uploaded.error} ${remaining} image(s) remain selected. Nothing was saved to the profile; successfully uploaded URLs are retained in the form. Retry Save Changes.`);
+          return;
+        }
+      }
+
+      setMessage("Saving profile…");
+      const response = await fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(saveForm),
       });
-      if (res.ok) {
-        setMessage("Profile saved successfully!");
-        const data = await res.json();
-        setProfile(data.profile);
-      } else {
-        setMessage("Failed to save profile.");
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.profile) {
+        throw new Error(result.error || `Profile save failed (HTTP ${response.status}). Uploaded image URLs remain in the form; retry Save Changes.`);
       }
-    } catch (err) {
-      setMessage("An error occurred.");
+
+      setProfile(result.profile);
+      setForm(profileToForm(result.profile));
+      setMessage("Profile and project images saved successfully!");
+    } catch (error) {
+      setMessage(error instanceof Error
+        ? `${error.message} Your edits and successfully uploaded image URLs remain in the form; retry Save Changes.`
+        : "Save failed. Your edits and successfully uploaded image URLs remain in the form; retry Save Changes.");
     } finally {
       setSaving(false);
-      setTimeout(() => setMessage(""), 3000);
+      saveInProgressRef.current = false;
     }
   }
 
@@ -465,6 +528,14 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-neutral-900 text-white">
+      {saving && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-neutral-950/60 p-5 backdrop-blur-[2px]" role="status" aria-live="polite">
+          <div className="flex max-w-lg items-center gap-3 rounded-2xl border border-neutral-600 bg-neutral-800 px-5 py-4 text-sm font-semibold text-white shadow-2xl">
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin text-rose-400" />
+            <span>{message || "Saving changes…"}</span>
+          </div>
+        </div>
+      )}
       {/* Header */}
       <div className="border-b border-neutral-800 bg-neutral-900/80 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
@@ -478,7 +549,7 @@ export default function AdminPage() {
           <h1 className="text-lg font-bold">Admin Panel</h1>
           <button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || Boolean(uploadingProjectId)}
             className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 rounded-xl font-medium text-sm transition-all disabled:from-neutral-600 disabled:to-neutral-600 disabled:opacity-100 shadow-lg"
           >
             {saving ? (
@@ -486,7 +557,7 @@ export default function AdminPage() {
             ) : (
               <Save className="w-4 h-4" />
             )}
-            Save Changes
+            {saving ? "Saving…" : "Save Changes"}
           </button>
         </div>
       </div>
@@ -500,9 +571,11 @@ export default function AdminPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               className={`mb-6 px-4 py-3 rounded-xl text-sm font-medium ${
-                message.includes("success")
+                message.toLowerCase().includes("successfully") || message.toLowerCase().includes("uploaded.")
                   ? "bg-emerald-900/50 border border-emerald-700 text-emerald-300"
-                  : "bg-red-900/50 border border-red-700 text-red-300"
+                  : message.startsWith("Uploading") || message.startsWith("Saving profile")
+                    ? "bg-sky-900/50 border border-sky-700 text-sky-200"
+                    : "bg-red-900/50 border border-red-700 text-red-300"
               }`}
             >
               {message}
@@ -748,7 +821,7 @@ export default function AdminPage() {
                           </label>
                           <input id={`project-image-files-${project.id}`} type="file" accept="image/*" multiple className="sr-only" onChange={(event) => { selectProjectImages(project.id, event.target.files); event.currentTarget.value = ""; }} />
                           {pendingFiles.length > 0 && (
-                            <button type="button" disabled={uploadingProjectId === project.id} onClick={() => uploadProjectImages(project.id)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#c5005f] px-3 text-xs font-semibold text-white transition hover:bg-[#a60050] disabled:bg-neutral-600">
+                            <button type="button" disabled={uploadingProjectId === project.id || saving} onClick={() => uploadProjectImages(project.id)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#c5005f] px-3 text-xs font-semibold text-white transition hover:bg-[#a60050] disabled:bg-neutral-600">
                               {uploadingProjectId === project.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload selected to storage
                             </button>
                           )}
@@ -873,7 +946,7 @@ export default function AdminPage() {
         <div className="flex justify-end pb-8">
           <button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || Boolean(uploadingProjectId)}
             className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 rounded-xl font-bold text-base transition-all disabled:from-neutral-600 disabled:to-neutral-600 disabled:opacity-100 shadow-lg"
           >
             {saving ? (
@@ -881,7 +954,7 @@ export default function AdminPage() {
             ) : (
               <Save className="w-5 h-5" />
             )}
-            Save All Changes
+            {saving ? "Saving…" : "Save All Changes"}
           </button>
         </div>
       </div>
