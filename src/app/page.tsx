@@ -207,26 +207,28 @@ export default function HomePage() {
                   const activeImageFailed = activeImage ? projectImageStatus[`${project.id}:${activeImage}`] : true;
                   const visibleThumbnails = images.filter((imageUrl) => !projectImageStatus[`${project.id}:${imageUrl}`]);
                   return (
-                    <article key={project.id} className="grid min-w-0 gap-4 rounded-2xl border border-[#e5dfe3] bg-[#fffefe] p-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:p-5">
-                      <div className="flex min-w-0 flex-col items-center justify-start gap-3">
-                        {activeImage && !activeImageFailed && (
-                          <img
-                            src={activeImage}
-                            alt={`${project.title} screenshot ${activeIndex + 1}`}
-                            onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
-                            className="h-auto max-h-[70vh] w-auto max-w-full rounded-xl bg-[#f6f3f5] object-contain"
-                          />
-                        )}
-                        {images.length > 1 && visibleThumbnails.length > 1 && (
-                          <div className="flex max-w-full flex-wrap justify-center gap-2" aria-label={`${project.title} screenshot thumbnails`}>
-                            {images.map((imageUrl, imageIndex) => projectImageStatus[`${project.id}:${imageUrl}`] ? null : (
-                              <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeIndex === imageIndex} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageIndex }))} className={`h-14 w-14 overflow-hidden rounded-lg border-2 bg-white p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] ${activeIndex === imageIndex ? "border-[#c5005f]" : "border-[#e5dfe3]"}`}>
-                                <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                    <article key={project.id} className="flex min-w-0 flex-col gap-5 rounded-2xl border border-[#e5dfe3] bg-[#fffefe] p-4 sm:p-5">
+                      {(activeImage && !activeImageFailed) || (images.length > 1 && visibleThumbnails.length > 0) ? (
+                        <div className="flex w-full min-w-0 flex-col items-center justify-start gap-3 rounded-2xl border border-[#ece7eb] bg-[#fcfafb] p-2 sm:p-3">
+                          {activeImage && !activeImageFailed && (
+                            <img
+                              src={activeImage}
+                              alt={`${project.title} screenshot ${activeIndex + 1}`}
+                              onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
+                              className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full rounded-xl object-contain"
+                            />
+                          )}
+                          {images.length > 1 && visibleThumbnails.length > 0 && (
+                            <div className="flex max-w-full flex-wrap justify-center gap-2" aria-label={`${project.title} screenshot thumbnails`}>
+                              {images.map((imageUrl, imageIndex) => projectImageStatus[`${project.id}:${imageUrl}`] ? null : (
+                                <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeIndex === imageIndex} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageIndex }))} className={`h-14 w-14 overflow-hidden rounded-lg border-2 bg-white p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] ${activeIndex === imageIndex ? "border-[#c5005f]" : "border-[#e5dfe3]"}`}>
+                                  <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
                       <div className="min-w-0">
                         <h3 className="break-words text-lg font-extrabold leading-snug text-[#252229]">{project.title}</h3>
                         <p className="mt-2 break-words text-sm leading-6 text-[#38343b]">{project.description}</p>
