@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { getProjects, type Profile, type Project } from "@/lib/profile";
+import { getProjectImages, getProjects, type Profile, type Project } from "@/lib/profile";
 import {
   Save,
   Plus,
@@ -67,6 +67,7 @@ function profileToForm(profile: Profile): EditableProfile {
       ...project,
       id: project.id || `project-${index + 1}`,
       technologies: Array.isArray(project.technologies) ? project.technologies : [],
+      images: getProjectImages(project),
     })),
   };
 }
@@ -177,9 +178,9 @@ export default function AdminPage() {
   const [message, setMessage] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [projectImageFiles, setProjectImageFiles] = useState<Record<string, File>>({});
-  const [projectImagePreviews, setProjectImagePreviews] = useState<Record<string, string>>({});
-  const [projectPreviewFailures, setProjectPreviewFailures] = useState<Record<string, boolean>>({});
+  const [projectImageFiles, setProjectImageFiles] = useState<Record<string, File[]>>({});
+  const [projectImagePreviews, setProjectImagePreviews] = useState<Record<string, string[]>>({});
+  const [projectImageUrlDrafts, setProjectImageUrlDrafts] = useState<Record<string, string>>({});
   const [uploadingProjectId, setUploadingProjectId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -237,7 +238,7 @@ export default function AdminPage() {
     const id = globalThis.crypto?.randomUUID?.() || `project-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     setForm((prev) => ({
       ...prev,
-      projects: [...prev.projects, { id, title: "", description: "", technologies: [], imageUrl: "", demoUrl: "", githubUrl: "" }],
+      projects: [...prev.projects, { id, title: "", description: "", technologies: [], images: [], demoUrl: "", demoLabel: "View Project", githubUrl: "" }],
     }));
   }
 
@@ -249,8 +250,7 @@ export default function AdminPage() {
   }
 
   function removeProject(projectId: string) {
-    const localPreview = projectImagePreviews[projectId];
-    if (localPreview) URL.revokeObjectURL(localPreview);
+    (projectImagePreviews[projectId] || []).forEach((preview) => URL.revokeObjectURL(preview));
     setForm((prev) => ({ ...prev, projects: prev.projects.filter((project) => project.id !== projectId) }));
     setProjectImageFiles((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
     setProjectImagePreviews((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
@@ -267,30 +267,78 @@ export default function AdminPage() {
     });
   }
 
-  function selectProjectImage(projectId: string, file?: File) {
-    if (!file) return;
-    const previousPreview = projectImagePreviews[projectId];
-    if (previousPreview) URL.revokeObjectURL(previousPreview);
-    setProjectImageFiles((prev) => ({ ...prev, [projectId]: file }));
-    setProjectImagePreviews((prev) => ({ ...prev, [projectId]: URL.createObjectURL(file) }));
-    setProjectPreviewFailures((prev) => ({ ...prev, [projectId]: false }));
+  function updateProjectImages(projectId: string, images: string[]) {
+    updateProjectField(projectId, "images", images);
+    // Once a new list is present, it is authoritative (including an empty list).
+    updateProjectField(projectId, "imageUrl", undefined);
   }
 
-  function setProjectImageUrl(projectId: string, imageUrl: string) {
-    const localPreview = projectImagePreviews[projectId];
-    if (localPreview) URL.revokeObjectURL(localPreview);
-    setProjectImageFiles((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
-    setProjectImagePreviews((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
-    setProjectPreviewFailures((prev) => ({ ...prev, [projectId]: false }));
-    updateProjectField(projectId, "imageUrl", imageUrl);
+  function selectProjectImages(projectId: string, selection?: FileList | null) {
+    const files = Array.from(selection || []);
+    if (!files.length) return;
+    (projectImagePreviews[projectId] || []).forEach((preview) => URL.revokeObjectURL(preview));
+    setProjectImageFiles((previous) => ({ ...previous, [projectId]: files }));
+    setProjectImagePreviews((previous) => ({ ...previous, [projectId]: files.map((file) => URL.createObjectURL(file)) }));
   }
 
-  function removeProjectImage(projectId: string) {
-    setProjectImageUrl(projectId, "");
+  function moveProjectImage(projectId: string, index: number, direction: -1 | 1) {
+    const project = form.projects.find((item) => item.id === projectId);
+    if (!project) return;
+    const images = getProjectImages(project);
+    const target = index + direction;
+    if (target < 0 || target >= images.length) return;
+    [images[index], images[target]] = [images[target], images[index]];
+    updateProjectImages(projectId, images);
   }
 
-  async function uploadProjectImage(projectId: string) {
-    const file = projectImageFiles[projectId];
+  function removeProjectImageAt(projectId: string, index: number) {
+    const project = form.projects.find((item) => item.id === projectId);
+    if (!project) return;
+    updateProjectImages(projectId, getProjectImages(project).filter((_, imageIndex) => imageIndex !== index));
+  }
+
+  function addProjectImageUrl(projectId: string) {
+    const imageUrl = (projectImageUrlDrafts[projectId] || "").trim();
+    if (!imageUrl) return;
+    const project = form.projects.find((item) => item.id === projectId);
+    if (!project) return;
+    updateProjectImages(projectId, [...getProjectImages(project), imageUrl]);
+    setProjectImageUrlDrafts((previous) => ({ ...previous, [projectId]: "" }));
+  }
+
+  async function uploadProjectImages(projectId: string) {
+    const files = projectImageFiles[projectId] || [];
+    if (!files.length) return;
+    setUploadingProjectId(projectId);
+    const uploaded: string[] = [];
+    const failedFiles: File[] = [];
+    const failedPreviews: string[] = [];
+    const previews = projectImagePreviews[projectId] || [];
+    for (const [index, file] of files.entries()) {
+      try {
+        const data = new FormData();
+        data.append("file", file);
+        const response = await fetch("/api/upload", { method: "POST", body: data });
+        const result = await response.json();
+        if (!response.ok || !result.url) throw new Error(result.error || "Upload failed.");
+        uploaded.push(result.url);
+        if (previews[index]) URL.revokeObjectURL(previews[index]);
+      } catch {
+        failedFiles.push(file);
+        failedPreviews.push(previews[index] || URL.createObjectURL(file));
+      }
+    }
+    if (uploaded.length) {
+      const current = form.projects.find((item) => item.id === projectId);
+      updateProjectImages(projectId, [...(current ? getProjectImages(current) : []), ...uploaded]);
+    }
+    setProjectImageFiles((previous) => ({ ...previous, [projectId]: failedFiles }));
+    setProjectImagePreviews((previous) => ({ ...previous, [projectId]: failedPreviews }));
+    setMessage(failedFiles.length ? `${uploaded.length} image(s) uploaded; ${failedFiles.length} failed. Retry the remaining images.` : `${uploaded.length} project image(s) uploaded.`);
+    setUploadingProjectId(null);
+  }
+
+  async function replaceProjectImage(projectId: string, index: number, file?: File) {
     if (!file) return;
     setUploadingProjectId(projectId);
     try {
@@ -299,15 +347,15 @@ export default function AdminPage() {
       const response = await fetch("/api/upload", { method: "POST", body: data });
       const result = await response.json();
       if (!response.ok || !result.url) throw new Error(result.error || "Upload failed.");
-      updateProjectField(projectId, "imageUrl", result.url);
-      const localPreview = projectImagePreviews[projectId];
-      if (localPreview) URL.revokeObjectURL(localPreview);
-      setProjectImageFiles((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
-      setProjectImagePreviews((prev) => { const next = { ...prev }; delete next[projectId]; return next; });
-      setProjectPreviewFailures((prev) => ({ ...prev, [projectId]: false }));
-      setMessage("Project image uploaded.");
+      const project = form.projects.find((item) => item.id === projectId);
+      if (project) {
+        const images = getProjectImages(project);
+        images[index] = result.url;
+        updateProjectImages(projectId, images);
+      }
+      setMessage("Project image replaced.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Project image upload failed.");
+      setMessage(error instanceof Error ? error.message : "Project image replacement failed.");
     } finally {
       setUploadingProjectId(null);
     }
@@ -359,8 +407,8 @@ export default function AdminPage() {
   }
 
   async function handleSave() {
-    if (Object.keys(projectImageFiles).length > 0) {
-      setMessage("Upload or remove each selected project image before saving.");
+    if (Object.values(projectImageFiles).some((files) => files.length > 0)) {
+      setMessage("Upload or remove the selected project images before saving.");
       return;
     }
     if (form.projects.some((project) => !project.title.trim())) {
@@ -637,8 +685,9 @@ export default function AdminPage() {
           ) : (
             <div className="space-y-5">
               {form.projects.map((project, index) => {
-                const imagePreview = projectImagePreviews[project.id] || project.imageUrl || "";
-                const imageFailed = projectPreviewFailures[project.id] ?? false;
+                const images = getProjectImages(project);
+                const pendingFiles = projectImageFiles[project.id] || [];
+                const pendingPreviews = projectImagePreviews[project.id] || [];
                 return (
                   <article key={project.id} className="rounded-xl border border-neutral-700 bg-neutral-900/70 p-4 sm:p-5">
                     <div className="mb-5 flex items-center justify-between gap-3">
@@ -660,48 +709,64 @@ export default function AdminPage() {
                         <textarea id={`project-description-${project.id}`} value={project.description} onChange={(event) => updateProjectField(project.id, "description", event.target.value)} rows={2} className={inputClasses} placeholder="What does this project do?" />
                       </div>
                       <div>
-                        <label className={labelClasses} htmlFor={`project-tech-${project.id}`}>Technology tags (comma separated)</label>
-                        <input id={`project-tech-${project.id}`} type="text" value={project.technologies.join(", ")} onChange={(event) => updateProjectField(project.id, "technologies", event.target.value.split(",").map((technology) => technology.trim()).filter(Boolean))} className={inputClasses} placeholder="Flutter, Dart, REST API" />
+                        <label className={labelClasses} htmlFor={`project-tech-${project.id}`}>Tags (comma separated)</label>
+                        <input id={`project-tech-${project.id}`} type="text" value={project.technologies.join(", ")} onChange={(event) => updateProjectField(project.id, "technologies", event.target.value.split(",").map((technology) => technology.trim()).filter(Boolean))} className={inputClasses} placeholder="EdTech, Academy Management, AI Assistant" />
                       </div>
 
                       <div>
-                        <label className={labelClasses}>Project image</label>
-                        {imagePreview && !imageFailed ? (
-                          <div className="mb-3 flex max-h-72 justify-center overflow-hidden rounded-xl bg-neutral-800 p-2">
-                            <img src={imagePreview} alt={`${project.title || "Project"} image preview`} onError={() => setProjectPreviewFailures((prev) => ({ ...prev, [project.id]: true }))} className="max-h-64 max-w-full object-contain" />
+                        <label className={labelClasses}>Project images (first image is the cover)</label>
+                        {images.length > 0 ? (
+                          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                            {images.map((imageUrl, imageIndex) => (
+                              <div key={`${imageUrl}-${imageIndex}`} className="min-w-0 rounded-xl border border-neutral-700 bg-neutral-800 p-2">
+                                <div className="flex h-48 items-center justify-center overflow-hidden rounded-lg bg-neutral-900">
+                                  <img src={imageUrl} alt={`${project.title || "Project"} image ${imageIndex + 1} preview`} onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} className="max-h-full max-w-full object-contain" />
+                                </div>
+                                <div className="mt-2 flex items-center justify-between gap-2">
+                                  <span className="truncate text-xs font-semibold text-neutral-200">{imageIndex === 0 ? "Cover image" : `Image ${imageIndex + 1}`}</span>
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    <button type="button" aria-label={`Move image ${imageIndex + 1} up`} title="Move image up" disabled={imageIndex === 0} onClick={() => moveProjectImage(project.id, imageIndex, -1)} className="rounded-md p-2 text-neutral-300 hover:bg-neutral-700 disabled:opacity-40"><MoveUp className="h-4 w-4" /></button>
+                                    <button type="button" aria-label={`Move image ${imageIndex + 1} down`} title="Move image down" disabled={imageIndex === images.length - 1} onClick={() => moveProjectImage(project.id, imageIndex, 1)} className="rounded-md p-2 text-neutral-300 hover:bg-neutral-700 disabled:opacity-40"><MoveDown className="h-4 w-4" /></button>
+                                    <label htmlFor={`replace-project-image-${project.id}-${imageIndex}`} className="cursor-pointer rounded-md p-2 text-neutral-300 hover:bg-neutral-700" title="Replace image"><Upload className="h-4 w-4" /></label>
+                                    <input id={`replace-project-image-${project.id}-${imageIndex}`} type="file" accept="image/*" className="sr-only" onChange={(event) => replaceProjectImage(project.id, imageIndex, event.target.files?.[0])} />
+                                    <button type="button" aria-label={`Remove image ${imageIndex + 1}`} onClick={() => removeProjectImageAt(project.id, imageIndex)} className="rounded-md p-2 text-red-300 hover:bg-red-950/50"><X className="h-4 w-4" /></button>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                        ) : (
-                          <div className="mb-3 inline-flex items-center gap-2 rounded-lg bg-neutral-800 px-3 py-2 text-xs text-neutral-300">
-                            <ImageIcon className="h-4 w-4" /> {imagePreview ? "Image unavailable" : "No image selected"}
-                          </div>
-                        )}
-                        <label className="mb-2 block text-xs text-neutral-300" htmlFor={`project-image-url-${project.id}`}>Image URL (optional)</label>
-                        <input id={`project-image-url-${project.id}`} type="url" value={project.imageUrl || ""} onChange={(event) => setProjectImageUrl(project.id, event.target.value)} className={inputClasses} placeholder="https://example.com/screenshot.png" />
+                        ) : <p className="mb-3 text-xs text-neutral-400">No images added. Upload or add an image URL.</p>}
+
+                        <label className="mb-2 block text-xs text-neutral-300" htmlFor={`project-image-url-${project.id}`}>Add image by URL</label>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <input id={`project-image-url-${project.id}`} type="url" value={projectImageUrlDrafts[project.id] || ""} onChange={(event) => setProjectImageUrlDrafts((previous) => ({ ...previous, [project.id]: event.target.value }))} className={inputClasses} placeholder="https://example.com/screenshot.png" />
+                          <button type="button" onClick={() => addProjectImageUrl(project.id)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-neutral-700 px-4 text-sm font-semibold hover:bg-neutral-600"><Plus className="h-4 w-4" /> Add URL</button>
+                        </div>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <label htmlFor={`project-image-file-${project.id}`} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-neutral-600 px-3 text-xs font-semibold text-neutral-100 hover:bg-neutral-700">
-                            <Upload className="h-4 w-4" /> {projectImageFiles[project.id]?.name || "Choose image"}
+                          <label htmlFor={`project-image-files-${project.id}`} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-neutral-600 px-3 text-xs font-semibold text-neutral-100 hover:bg-neutral-700">
+                            <Upload className="h-4 w-4" /> {pendingFiles.length ? `${pendingFiles.length} image(s) selected` : "Choose multiple images"}
                           </label>
-                          <input id={`project-image-file-${project.id}`} type="file" accept="image/*" className="sr-only" onChange={(event) => selectProjectImage(project.id, event.target.files?.[0])} />
-                          {projectImageFiles[project.id] && (
-                            <button type="button" disabled={uploadingProjectId === project.id} onClick={() => uploadProjectImage(project.id)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#c5005f] px-3 text-xs font-semibold text-white transition hover:bg-[#a60050] disabled:bg-neutral-600 disabled:opacity-100">
-                              {uploadingProjectId === project.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload to storage
-                            </button>
-                          )}
-                          {(project.imageUrl || projectImagePreviews[project.id]) && (
-                            <button type="button" aria-label={`Remove image from ${project.title || `project ${index + 1}`}`} onClick={() => removeProjectImage(project.id)} className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-red-300 hover:bg-red-950/50 hover:text-red-200">
-                              <X className="h-4 w-4" /> Remove image
+                          <input id={`project-image-files-${project.id}`} type="file" accept="image/*" multiple className="sr-only" onChange={(event) => { selectProjectImages(project.id, event.target.files); event.currentTarget.value = ""; }} />
+                          {pendingFiles.length > 0 && (
+                            <button type="button" disabled={uploadingProjectId === project.id} onClick={() => uploadProjectImages(project.id)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#c5005f] px-3 text-xs font-semibold text-white transition hover:bg-[#a60050] disabled:bg-neutral-600">
+                              {uploadingProjectId === project.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload selected to storage
                             </button>
                           )}
                         </div>
-                        <p className="mt-2 text-xs text-neutral-400">Choose a URL or upload to the existing Vercel Blob storage.</p>
+                        {pendingPreviews.length > 0 && <div className="mt-3 flex flex-wrap gap-2" aria-label="Selected images preview">{pendingPreviews.map((preview, previewIndex) => <img key={`${preview}-${previewIndex}`} src={preview} alt={`Selected image ${previewIndex + 1} preview`} className="h-20 w-20 rounded-lg border border-neutral-600 object-contain" />)}</div>}
+                        <p className="mt-2 text-xs text-neutral-400">Upload one or several images to existing Vercel Blob storage, or add public image URLs. Reorder to choose the cover.</p>
                       </div>
 
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div>
-                          <label className={labelClasses} htmlFor={`project-demo-${project.id}`}>Demo URL (optional)</label>
+                          <label className={labelClasses} htmlFor={`project-demo-${project.id}`}>Website / demo URL</label>
                           <input id={`project-demo-${project.id}`} type="url" value={project.demoUrl || ""} onChange={(event) => updateProjectField(project.id, "demoUrl", event.target.value)} className={inputClasses} placeholder="https://..." />
                         </div>
                         <div>
+                          <label className={labelClasses} htmlFor={`project-demo-label-${project.id}`}>Website button label</label>
+                          <input id={`project-demo-label-${project.id}`} type="text" value={project.demoLabel || "View Project"} onChange={(event) => updateProjectField(project.id, "demoLabel", event.target.value)} className={inputClasses} placeholder="Visit Website" />
+                        </div>
+                        <div className="md:col-span-2">
                           <label className={labelClasses} htmlFor={`project-github-${project.id}`}>GitHub URL (optional)</label>
                           <input id={`project-github-${project.id}`} type="url" value={project.githubUrl || ""} onChange={(event) => updateProjectField(project.id, "githubUrl", event.target.value)} className={inputClasses} placeholder="https://github.com/..." />
                         </div>

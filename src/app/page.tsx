@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { faGithub, faLinkedinIn, faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import { getProjects, UPDATED_BIO, type Profile, type Project } from "@/lib/profile";
+import { getProjectImages, getProjects, UPDATED_BIO, type Profile, type Project } from "@/lib/profile";
 import { buildVCard } from "@/lib/vcard";
 
 interface BrandDefinition {
@@ -50,7 +50,8 @@ export default function HomePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [showImageModal, setShowImageModal] = useState(false);
-  const [projectImageStatus, setProjectImageStatus] = useState<Record<string, { failed?: boolean; portrait?: boolean }>>({});
+  const [projectImageStatus, setProjectImageStatus] = useState<Record<string, boolean>>({});
+  const [projectActiveImage, setProjectActiveImage] = useState<Record<string, number>>({});
 
   useEffect(() => {
     async function fetchProfile() {
@@ -200,26 +201,29 @@ export default function HomePage() {
               <h2 id="projects-heading" className="mb-5 text-2xl font-extrabold tracking-[-0.03em] text-[#252229]">Projects</h2>
               <div className="space-y-4">
                 {projects.map((project) => {
-                  const imageState = projectImageStatus[project.id] || {};
-                  const hasImage = Boolean(project.imageUrl) && !imageState.failed;
+                  const images = getProjectImages(project);
+                  const activeIndex = Math.min(projectActiveImage[project.id] || 0, Math.max(0, images.length - 1));
+                  const activeImage = images[activeIndex];
+                  const activeImageFailed = activeImage ? projectImageStatus[`${project.id}:${activeImage}`] : true;
+                  const visibleThumbnails = images.filter((imageUrl) => !projectImageStatus[`${project.id}:${imageUrl}`]);
                   return (
                     <article key={project.id} className="grid min-w-0 gap-4 rounded-2xl border border-[#e5dfe3] bg-[#fffefe] p-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:p-5">
-                      <div className="flex min-w-0 items-start justify-center">
-                        {hasImage ? (
+                      <div className="flex min-w-0 flex-col items-center justify-start gap-3">
+                        {activeImage && !activeImageFailed && (
                           <img
-                            src={project.imageUrl}
-                            alt={`${project.title} screenshot`}
-                            onLoad={(event) => {
-                              const image = event.currentTarget;
-                              setProjectImageStatus((previous) => ({ ...previous, [project.id]: { portrait: image.naturalHeight > image.naturalWidth } }));
-                            }}
-                            onError={() => setProjectImageStatus((previous) => ({ ...previous, [project.id]: { failed: true } }))}
-                            className={`h-auto max-w-full rounded-xl bg-[#f6f3f5] object-contain ${imageState.portrait ? "max-h-[440px] w-auto" : "max-h-[280px] w-full"}`}
+                            src={activeImage}
+                            alt={`${project.title} screenshot ${activeIndex + 1}`}
+                            onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
+                            className="h-auto max-h-[70vh] w-auto max-w-full rounded-xl bg-[#f6f3f5] object-contain"
                           />
-                        ) : (
-                          <div className="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#f3eff2] px-4 py-3 text-left text-xs font-semibold text-[#39353c]" aria-label={`${project.title} has no project screenshot`}>
-                            <ImageIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-[#a60050]" />
-                            <span className="break-words">{project.title || "Project"}</span>
+                        )}
+                        {images.length > 1 && visibleThumbnails.length > 1 && (
+                          <div className="flex max-w-full flex-wrap justify-center gap-2" aria-label={`${project.title} screenshot thumbnails`}>
+                            {images.map((imageUrl, imageIndex) => projectImageStatus[`${project.id}:${imageUrl}`] ? null : (
+                              <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeIndex === imageIndex} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageIndex }))} className={`h-14 w-14 overflow-hidden rounded-lg border-2 bg-white p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] ${activeIndex === imageIndex ? "border-[#c5005f]" : "border-[#e5dfe3]"}`}>
+                                <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
+                              </button>
+                            ))}
                           </div>
                         )}
                       </div>
@@ -228,7 +232,7 @@ export default function HomePage() {
                         <p className="mt-2 break-words text-sm leading-6 text-[#38343b]">{project.description}</p>
                         {(project.demoUrl || project.githubUrl) && (
                           <div className="mt-3 flex flex-wrap gap-2">
-                            {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#c5005f] px-4 text-xs font-bold text-white transition-colors hover:bg-[#a60050] active:bg-[#8f0045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#29262d]">View Project <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></a>}
+                            {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#c5005f] px-4 text-xs font-bold text-white transition-colors hover:bg-[#a60050] active:bg-[#8f0045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#29262d]">{project.demoLabel || "View Project"} <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></a>}
                             {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d6cdd3] bg-white px-3 text-xs font-bold text-[#29262d] transition-colors hover:border-[#a60050] hover:bg-[#fff1f6] active:bg-[#fbe2ed] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]"><BrandMark definition={faGithub} className="h-4 w-4" /> GitHub</a>}
                           </div>
                         )}

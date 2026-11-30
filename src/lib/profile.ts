@@ -3,8 +3,12 @@ export interface Project {
   title: string;
   description: string;
   technologies: string[];
+  /** Ordered screenshots; an explicit empty array means the project has no images. */
+  images?: string[];
+  /** Legacy single-image field, used only when `images` is absent. */
   imageUrl?: string;
   demoUrl?: string;
+  demoLabel?: string;
   githubUrl?: string;
 }
 
@@ -28,6 +32,8 @@ export interface ProfileLinks {
   phone?: string;
   whatsapp?: string;
   projects?: Project[];
+  /** Set after an editor save so the initial AcademyOS entry is not recreated after removal. */
+  projectsInitialized?: boolean;
   /** Legacy data: retained for migration into `projects`. */
   featuredProject?: FeaturedProject;
 }
@@ -45,6 +51,24 @@ export interface Profile {
   available: boolean;
   projects?: Project[] | null;
   featuredProject?: FeaturedProject | null;
+}
+
+export const INITIAL_ACADEMY_PROJECT: Project = {
+  id: "academyos-ai",
+  title: "AcademyOS AI",
+  description:
+    "A platform for academies to manage courses, teachers, schedules, assessments, and student progress in one workspace, with messaging and an AI assistant.",
+  technologies: ["EdTech", "Academy Management", "AI Assistant"],
+  // Screenshot attachment was not present in the workspace for this edit; add it from Admin.
+  images: [],
+  demoUrl: "https://academyosai.online/",
+  demoLabel: "Visit Website",
+  githubUrl: "",
+};
+
+export function getProjectImages(project: Pick<Project, "images" | "imageUrl">): string[] {
+  if (Array.isArray(project.images)) return project.images.filter((url) => typeof url === "string" && url.trim().length > 0);
+  return project.imageUrl?.trim() ? [project.imageUrl.trim()] : [];
 }
 
 function migrateLegacyProject(project: FeaturedProject): Project {
@@ -69,15 +93,47 @@ function normalizeProjectList(projects: Project[]): Project[] {
     title: project.title || "",
     description: project.description || "",
     technologies: Array.isArray(project.technologies) ? project.technologies : [],
+    ...(Array.isArray(project.images) ? { images: project.images.filter((url) => typeof url === "string" && url.trim().length > 0) } : {}),
   }));
 }
 
-/** Prefer a saved project list; migrate a previously saved single feature, but never invent defaults. */
-export function getProjects(profile: Pick<Profile, "projects" | "featuredProject" | "links">): Project[] {
-  if (Array.isArray(profile.projects)) return normalizeProjectList(profile.projects);
-  if (Array.isArray(profile.links?.projects)) return normalizeProjectList(profile.links.projects);
+/**
+ * Prefer saved projects and migrate a legacy feature. AcademyOS is an initial editable
+ * entry only when a profile has no saved list yet or a non-empty pre-existing list;
+ * an explicitly saved empty list remains empty. Editor saves mark the list initialized.
+ */
+export function getProjects(
+  profile: Pick<Profile, "projects" | "featuredProject" | "links">,
+): Project[] {
+  const hasTopLevelList = Array.isArray(profile.projects);
+  const hasLinksList = Array.isArray(profile.links?.projects);
+  const hasSavedList = hasTopLevelList || hasLinksList;
+  const savedList = hasTopLevelList ? profile.projects! : hasLinksList ? profile.links!.projects! : null;
   const legacyProject = profile.featuredProject ?? profile.links?.featuredProject;
-  return legacyProject?.title ? [migrateLegacyProject(legacyProject)] : [];
+  let projects = savedList
+    ? normalizeProjectList(savedList)
+    : legacyProject?.title
+      ? [migrateLegacyProject(legacyProject)]
+      : [];
+
+  if (hasSavedList && projects.length === 0 && profile.links?.projectsInitialized === true) return projects;
+
+  const academyIndex = projects.findIndex((project) => project.title.trim().toLowerCase() === "academyos ai");
+  if (academyIndex >= 0) {
+    const existingAcademy = projects[academyIndex];
+    const academy: Project = {
+      ...existingAcademy,
+      ...INITIAL_ACADEMY_PROJECT,
+      images: getProjectImages(existingAcademy),
+      githubUrl: existingAcademy.githubUrl || "",
+    };
+    projects = [academy, ...projects.filter((project, index) =>
+      index !== academyIndex && project.title.trim().toLowerCase() !== "academyos ai",
+    )];
+  } else if (profile.links?.projectsInitialized !== true) {
+    projects = [INITIAL_ACADEMY_PROJECT, ...projects];
+  }
+  return projects.length > 0 ? projects : [INITIAL_ACADEMY_PROJECT];
 }
 
 export const UPDATED_BIO =

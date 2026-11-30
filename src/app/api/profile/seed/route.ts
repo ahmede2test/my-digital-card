@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { profileTable } from "@/db/schema";
-import { UPDATED_BIO } from "@/lib/profile";
+import { INITIAL_ACADEMY_PROJECT, UPDATED_BIO } from "@/lib/profile";
 
 export async function POST() {
   try {

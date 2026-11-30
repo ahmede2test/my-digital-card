@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Every project needs a title" }, { status: 400 });
     }
     links.projects = projects;
+    links.projectsInitialized = true;
     delete links.featuredProject;
 
     const values = {
