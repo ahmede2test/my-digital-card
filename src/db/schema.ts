@@ -1,4 +1,5 @@
 import { pgTable, serial, text, varchar, timestamp, jsonb, boolean } from "drizzle-orm/pg-core";
+import type { FeaturedProject, Project } from "@/lib/profile";
 
 export const profileTable = pgTable("profile", {
   id: serial("id").primaryKey(),
@@ -18,6 +19,9 @@ export const profileTable = pgTable("profile", {
     email?: string;
     phone?: string;
     whatsapp?: string;
+    projects?: Project[];
+    projectsInitialized?: boolean;
+    featuredProject?: FeaturedProject;
   }>().notNull().default({}),
   available: boolean("available").notNull().default(true),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),

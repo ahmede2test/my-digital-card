@@ -1,0 +1,140 @@
+export interface Project {
+  id: string;
+  title: string;
+  description: string;
+  technologies: string[];
+  /** Ordered screenshots; an explicit empty array means the project has no images. */
+  images?: string[];
+  /** Legacy single-image field, used only when `images` is absent. */
+  imageUrl?: string;
+  demoUrl?: string;
+  demoLabel?: string;
+  githubUrl?: string;
+}
+
+/** Legacy shape retained only to migrate saved single-featured-project profiles. */
+export interface FeaturedProject {
+  title: string;
+  description: string;
+  technologies: string[];
+  screenshotUrl: string;
+  projectUrl: string;
+  githubUrl: string;
+}
+
+export interface ProfileLinks {
+  linkedin?: string;
+  github?: string;
+  website?: string;
+  facebook?: string;
+  instagram?: string;
+  email?: string;
+  phone?: string;
+  whatsapp?: string;
+  projects?: Project[];
+  /** Set after an editor save so the initial AcademyOS entry is not recreated after removal. */
+  projectsInitialized?: boolean;
+  /** Legacy data: retained for migration into `projects`. */
+  featuredProject?: FeaturedProject;
+}
+
+export interface Profile {
+  id: number;
+  name: string;
+  nameHighlight: string;
+  badge: string;
+  subtitle: string;
+  bio: string;
+  avatarUrl: string | null;
+  skills: string[];
+  links: ProfileLinks;
+  available: boolean;
+  projects?: Project[] | null;
+  featuredProject?: FeaturedProject | null;
+}
+
+export const INITIAL_ACADEMY_PROJECT: Project = {
+  id: "academyos-ai",
+  title: "AcademyOS AI",
+  description:
+    "A platform for academies to manage courses, teachers, schedules, assessments, and student progress in one workspace, with messaging and an AI assistant.",
+  technologies: ["EdTech", "Academy Management", "AI Assistant"],
+  // Screenshot attachment was not present in the workspace for this edit; add it from Admin.
+  images: [],
+  demoUrl: "https://academyosai.online/",
+  demoLabel: "Visit Website",
+  githubUrl: "",
+};
+
+export function getProjectImages(project: Pick<Project, "images" | "imageUrl">): string[] {
+  if (Array.isArray(project.images)) return project.images.filter((url) => typeof url === "string" && url.trim().length > 0);
+  return project.imageUrl?.trim() ? [project.imageUrl.trim()] : [];
+}
+
+function migrateLegacyProject(project: FeaturedProject): Project {
+  const legacyUrl = project.projectUrl?.trim() || "";
+  const isGithubUrl = /github\.com\//i.test(legacyUrl);
+  const githubUrl = project.githubUrl || (isGithubUrl ? legacyUrl : "");
+  return {
+    id: "legacy-featured-project",
+    title: project.title || "",
+    description: project.description || "",
+    technologies: Array.isArray(project.technologies) ? project.technologies : [],
+    imageUrl: project.screenshotUrl || "",
+    demoUrl: legacyUrl && legacyUrl !== githubUrl ? legacyUrl : "",
+    githubUrl,
+  };
+}
+
+function normalizeProjectList(projects: Project[]): Project[] {
+  return projects.map((project, index) => ({
+    ...project,
+    id: project.id || `project-${index + 1}`,
+    title: project.title || "",
+    description: project.description || "",
+    technologies: Array.isArray(project.technologies) ? project.technologies : [],
+    ...(Array.isArray(project.images) ? { images: project.images.filter((url) => typeof url === "string" && url.trim().length > 0) } : {}),
+  }));
+}
+
+/**
+ * Prefer saved projects and migrate a legacy feature. AcademyOS is an initial editable
+ * entry only when a profile has no saved list yet or a non-empty pre-existing list;
+ * an explicitly saved empty list remains empty. Editor saves mark the list initialized.
+ */
+export function getProjects(
+  profile: Pick<Profile, "projects" | "featuredProject" | "links">,
+): Project[] {
+  const hasTopLevelList = Array.isArray(profile.projects);
+  const hasLinksList = Array.isArray(profile.links?.projects);
+  const hasSavedList = hasTopLevelList || hasLinksList;
+  const savedList = hasTopLevelList ? profile.projects! : hasLinksList ? profile.links!.projects! : null;
+  const legacyProject = profile.featuredProject ?? profile.links?.featuredProject;
+  let projects = savedList
+    ? normalizeProjectList(savedList)
+    : legacyProject?.title
+      ? [migrateLegacyProject(legacyProject)]
+      : [];
+
+  if (hasSavedList && projects.length === 0 && profile.links?.projectsInitialized === true) return projects;
+
+  const academyIndex = projects.findIndex((project) => project.title.trim().toLowerCase() === "academyos ai");
+  if (academyIndex >= 0) {
+    const existingAcademy = projects[academyIndex];
+    const academy: Project = {
+      ...existingAcademy,
+      ...INITIAL_ACADEMY_PROJECT,
+      images: getProjectImages(existingAcademy),
+      githubUrl: existingAcademy.githubUrl || "",
+    };
+    projects = [academy, ...projects.filter((project, index) =>
+      index !== academyIndex && project.title.trim().toLowerCase() !== "academyos ai",
+    )];
+  } else if (profile.links?.projectsInitialized !== true) {
+    projects = [INITIAL_ACADEMY_PROJECT, ...projects];
+  }
+  return projects.length > 0 ? projects : [INITIAL_ACADEMY_PROJECT];
+}
+
+export const UPDATED_BIO =
+  "I build Flutter mobile apps, integrate APIs, and provide IT technical support.";
