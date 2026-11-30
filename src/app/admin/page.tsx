@@ -1,15 +1,19 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- admin previews support arbitrary uploaded image URLs. */
 
+import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { DEFAULT_FEATURED_PROJECT, type FeaturedProject, type Profile } from "@/lib/profile";
 import {
   Save,
   Plus,
+  BriefcaseBusiness,
   X,
   ArrowLeft,
   User,
   FileText,
-  Image,
+  Image as ImageIcon,
   Link2,
   Loader2,
   ToggleLeft,
@@ -21,28 +25,6 @@ import {
 } from "lucide-react";
 
 const ADMIN_PASSWORD = "admin123";
-
-interface Profile {
-  id: number;
-  name: string;
-  nameHighlight: string;
-  badge: string;
-  subtitle: string;
-  bio: string;
-  avatarUrl: string | null;
-  skills: string[];
-  links: {
-    linkedin?: string;
-    github?: string;
-    website?: string;
-    facebook?: string;
-    instagram?: string;
-    email?: string;
-    phone?: string;
-    whatsapp?: string;
-  };
-  available: boolean;
-}
 
 const defaultProfile: Omit<Profile, "id"> = {
   name: "",
@@ -63,7 +45,28 @@ const defaultProfile: Omit<Profile, "id"> = {
     whatsapp: "",
   },
   available: true,
+  featuredProject: { ...DEFAULT_FEATURED_PROJECT },
 };
+
+function profileToForm(profile: Profile): Omit<Profile, "id"> {
+  const savedProject = profile.featuredProject || profile.links?.featuredProject;
+  return {
+    name: profile.name || "",
+    nameHighlight: profile.nameHighlight || "",
+    badge: profile.badge || "",
+    subtitle: profile.subtitle || "",
+    bio: profile.bio || "",
+    avatarUrl: profile.avatarUrl || "",
+    skills: profile.skills || [],
+    links: profile.links || {},
+    available: profile.available ?? true,
+    featuredProject: {
+      ...DEFAULT_FEATURED_PROJECT,
+      ...(savedProject || {}),
+      technologies: Array.isArray(savedProject?.technologies) ? savedProject.technologies : [],
+    },
+  };
+}
 
 function LoginScreen({ onLogin }: { onLogin: () => void }) {
   const [password, setPassword] = useState("");
@@ -145,13 +148,13 @@ function LoginScreen({ onLogin }: { onLogin: () => void }) {
             </button>
           </form>
 
-          <a
+          <Link
             href="/"
             className="flex items-center justify-center gap-2 mt-6 text-sm text-neutral-500 hover:text-neutral-300 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Card
-          </a>
+          </Link>
         </div>
       </motion.div>
     </div>
@@ -173,11 +176,11 @@ export default function AdminPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const auth = localStorage.getItem("admin_auth");
-    if (auth === "true") {
-      setIsAuthenticated(true);
-    }
-    setCheckingAuth(false);
+    const timer = window.setTimeout(() => {
+      setIsAuthenticated(localStorage.getItem("admin_auth") === "true");
+      setCheckingAuth(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -188,34 +191,14 @@ export default function AdminPage() {
         const data = await res.json();
         if (data.profile) {
           setProfile(data.profile);
-          setForm({
-            name: data.profile.name,
-            nameHighlight: data.profile.nameHighlight,
-            badge: data.profile.badge,
-            subtitle: data.profile.subtitle,
-            bio: data.profile.bio,
-            avatarUrl: data.profile.avatarUrl || "",
-            skills: data.profile.skills || [],
-            links: data.profile.links || {},
-            available: data.profile.available ?? true,
-          });
+          setForm(profileToForm(data.profile));
         } else {
           await fetch("/api/profile/seed", { method: "POST" });
           const res2 = await fetch("/api/profile");
           const data2 = await res2.json();
           if (data2.profile) {
             setProfile(data2.profile);
-            setForm({
-              name: data2.profile.name,
-              nameHighlight: data2.profile.nameHighlight,
-              badge: data2.profile.badge,
-              subtitle: data2.profile.subtitle,
-              bio: data2.profile.bio,
-              avatarUrl: data2.profile.avatarUrl || "",
-              skills: data2.profile.skills || [],
-              links: data2.profile.links || {},
-              available: data2.profile.available ?? true,
-            });
+            setForm(profileToForm(data2.profile));
           }
         }
       } catch (err) {
@@ -238,6 +221,16 @@ export default function AdminPage() {
     setForm((prev) => ({
       ...prev,
       links: { ...prev.links, [key]: value },
+    }));
+  }
+
+  function updateProjectField<K extends keyof FeaturedProject>(field: K, value: FeaturedProject[K]) {
+    setForm((prev) => ({
+      ...prev,
+      featuredProject: {
+        ...(prev.featuredProject || DEFAULT_FEATURED_PROJECT),
+        [field]: value,
+      },
     }));
   }
 
@@ -340,13 +333,13 @@ export default function AdminPage() {
       {/* Header */}
       <div className="border-b border-neutral-800 bg-neutral-900/80 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
-          <a
+          <Link
             href="/"
             className="flex items-center gap-2 text-neutral-400 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
             <span className="text-sm">Back to Card</span>
-          </a>
+          </Link>
           <h1 className="text-lg font-bold">Admin Panel</h1>
           <button
             onClick={handleSave}
@@ -454,7 +447,7 @@ export default function AdminPage() {
 
             <div>
               <label className={labelClasses}>
-                <Image className="w-4 h-4" /> Avatar
+                <ImageIcon className="w-4 h-4" /> Avatar
               </label>
 
               {/* Preview */}
@@ -526,6 +519,84 @@ export default function AdminPage() {
                 </span>
               </button>
             </div>
+          </div>
+        </motion.div>
+
+        {/* Featured Project */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+          className="mb-6 rounded-2xl border border-neutral-700 bg-neutral-800/50 p-6"
+        >
+          <h2 className="mb-6 flex items-center gap-2 text-lg font-bold">
+            <BriefcaseBusiness className="h-5 w-5 text-rose-500" />
+            Featured Project
+          </h2>
+          <div className="space-y-4">
+            <div>
+              <label className={labelClasses}>Project Title</label>
+              <input
+                type="text"
+                value={form.featuredProject?.title || ""}
+                onChange={(e) => updateProjectField("title", e.target.value)}
+                className={inputClasses}
+                placeholder="Bookly App"
+              />
+            </div>
+            <div>
+              <label className={labelClasses}>Description</label>
+              <textarea
+                value={form.featuredProject?.description || ""}
+                onChange={(e) => updateProjectField("description", e.target.value)}
+                rows={3}
+                className={inputClasses}
+                placeholder="What the project helps people do"
+              />
+            </div>
+            <div>
+              <label className={labelClasses}>Technologies (comma separated)</label>
+              <input
+                type="text"
+                value={form.featuredProject?.technologies.join(", ") || ""}
+                onChange={(e) => updateProjectField("technologies", e.target.value.split(",").map((technology) => technology.trim()).filter(Boolean))}
+                className={inputClasses}
+                placeholder="Flutter, Dart, REST API"
+              />
+            </div>
+            <div>
+              <label className={labelClasses}>Screenshot URL</label>
+              <input
+                type="url"
+                value={form.featuredProject?.screenshotUrl || ""}
+                onChange={(e) => updateProjectField("screenshotUrl", e.target.value)}
+                className={inputClasses}
+                placeholder="https://..."
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className={labelClasses}>View Project URL</label>
+                <input
+                  type="url"
+                  value={form.featuredProject?.projectUrl || ""}
+                  onChange={(e) => updateProjectField("projectUrl", e.target.value)}
+                  className={inputClasses}
+                  placeholder="https://github.com/..."
+                />
+              </div>
+              <div>
+                <label className={labelClasses}>GitHub URL (optional, if separate)</label>
+                <input
+                  type="url"
+                  value={form.featuredProject?.githubUrl || ""}
+                  onChange={(e) => updateProjectField("githubUrl", e.target.value)}
+                  className={inputClasses}
+                  placeholder="https://github.com/..."
+                />
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-neutral-400">Leave the title blank to hide this section. Project details are stored with the existing profile JSON and remain compatible with older profiles.</p>
           </div>
         </motion.div>
 

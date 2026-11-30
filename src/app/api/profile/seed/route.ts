@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { profileTable } from "@/db/schema";
+import { DEFAULT_FEATURED_PROJECT, UPDATED_BIO } from "@/lib/profile";
 
 export async function POST() {
   try {
@@ -15,8 +16,8 @@ export async function POST() {
         name: "Eng. Ahmed Osman",
         nameHighlight: "Elsisi",
         badge: "IT SPECIALIST",
-        subtitle: "IT Technical Support · Orascom Construction (Contrack FM) · Flutter Expert · Mobile App Developer",
-        bio: "Architecting and developing smart, high-performance mobile applications with premium, user-centric UI/UX design layouts. Explore my professional networks and connect with me directly.",
+        subtitle: "IT Technical Support · Orascom Construction (Contrack FM)",
+        bio: UPDATED_BIO,
         avatarUrl: "",
         skills: ["Flutter", "App Developer", "MySQL", "API Integration", "IT Support"],
         links: {
@@ -28,6 +29,7 @@ export async function POST() {
           email: "mailto:ahmod.elsisi@example.com",
           phone: "tel:+201000000000",
           whatsapp: "https://wa.me/201000000000",
+          featuredProject: DEFAULT_FEATURED_PROJECT,
         },
         available: true,
       })
