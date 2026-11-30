@@ -56,9 +56,14 @@ export interface Profile {
 }
 
 export const ACADEMY_COVER_IMAGE = "/uploads/academyos-ai-cover.png";
+export const ACADEMY_COVER_SOURCE_URL =
+  "https://zcw9enqxd0bh44xl.public.blob.vercel-storage.com/Screenshot%202026-11-30%20203113.png";
 
 export function withAcademyCover(images: string[]): string[] {
-  return [ACADEMY_COVER_IMAGE, ...images.filter((image) => image !== ACADEMY_COVER_IMAGE)];
+  return [
+    ACADEMY_COVER_IMAGE,
+    ...images.filter((image) => image !== ACADEMY_COVER_IMAGE && image !== ACADEMY_COVER_SOURCE_URL),
+  ];
 }
 
 export const INITIAL_ACADEMY_PROJECT: Project = {
