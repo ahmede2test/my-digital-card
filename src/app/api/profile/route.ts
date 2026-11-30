@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { profileTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { UPDATED_BIO } from "@/lib/profile";
+import { getProjects, UPDATED_BIO } from "@/lib/profile";
 
 const LEGACY_SEED_BIO =
   "Architecting and developing smart, high-performance mobile applications with premium, user-centric UI/UX design layouts. Explore my professional networks and connect with me directly.";
@@ -12,7 +12,11 @@ function profileResponse(profile: (typeof profileTable.$inferSelect) | undefined
   return {
     ...profile,
     bio: profile.bio === LEGACY_SEED_BIO ? UPDATED_BIO : profile.bio,
-    featuredProject: profile.links?.featuredProject ?? null,
+    projects: getProjects({
+      projects: profile.links?.projects,
+      links: profile.links,
+      featuredProject: profile.links?.featuredProject,
+    }),
   };
 }
 
@@ -31,16 +35,19 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const profiles = await db.select().from(profileTable).limit(1);
     const links = { ...(body.links || {}) };
-    const featuredProject =
-      body.featuredProject === undefined ? links.featuredProject : body.featuredProject;
+    const projects = Array.isArray(body.projects)
+      ? body.projects
+      : Array.isArray(links.projects)
+        ? links.projects
+        : getProjects({ featuredProject: body.featuredProject, links });
 
-    // This profile column is JSONB already, so adding the optional project data here
-    // preserves the production table structure and needs no database migration.
-    if (featuredProject?.title?.trim()) {
-      links.featuredProject = featuredProject;
-    } else {
-      delete links.featuredProject;
+    // Store the editable project list inside the existing JSONB column; this keeps
+    // deployment compatible with the current profile table and migrates legacy data.
+    if (projects.some((project: { title?: string }) => !project.title?.trim())) {
+      return NextResponse.json({ error: "Every project needs a title" }, { status: 400 });
     }
+    links.projects = projects;
+    delete links.featuredProject;
 
     const values = {
       name: body.name,

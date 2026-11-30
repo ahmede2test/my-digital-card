@@ -1,3 +1,14 @@
+export interface Project {
+  id: string;
+  title: string;
+  description: string;
+  technologies: string[];
+  imageUrl?: string;
+  demoUrl?: string;
+  githubUrl?: string;
+}
+
+/** Legacy shape retained only to migrate saved single-featured-project profiles. */
 export interface FeaturedProject {
   title: string;
   description: string;
@@ -16,7 +27,8 @@ export interface ProfileLinks {
   email?: string;
   phone?: string;
   whatsapp?: string;
-  /** Kept inside the existing JSONB links column for zero-migration compatibility. */
+  projects?: Project[];
+  /** Legacy data: retained for migration into `projects`. */
   featuredProject?: FeaturedProject;
 }
 
@@ -31,29 +43,41 @@ export interface Profile {
   skills: string[];
   links: ProfileLinks;
   available: boolean;
+  projects?: Project[] | null;
   featuredProject?: FeaturedProject | null;
 }
 
-export const DEFAULT_FEATURED_PROJECT: FeaturedProject = {
-  title: "Bookly App",
-  description:
-    "Explore and search free books, view book details, and read titles in the app with API-backed browsing.",
-  technologies: ["Flutter", "Dart", "Cubit / MVVM", "REST API"],
-  screenshotUrl:
-    "https://github.com/user-attachments/assets/1f5f8b93-58dc-412c-aea9-6a2b6f9f7f53",
-  projectUrl: "https://github.com/ahmede2test/bookly_app",
-  githubUrl: "",
-};
-
-/** Older profiles don't have this field; keep the featured section populated for them. */
-export function getFeaturedProject(profile: Profile): FeaturedProject | null {
-  const saved = profile.featuredProject ?? profile.links?.featuredProject;
-  const project: FeaturedProject = {
-    ...DEFAULT_FEATURED_PROJECT,
-    ...(saved || {}),
-    technologies: Array.isArray(saved?.technologies) ? saved.technologies : [],
+function migrateLegacyProject(project: FeaturedProject): Project {
+  const legacyUrl = project.projectUrl?.trim() || "";
+  const isGithubUrl = /github\.com\//i.test(legacyUrl);
+  const githubUrl = project.githubUrl || (isGithubUrl ? legacyUrl : "");
+  return {
+    id: "legacy-featured-project",
+    title: project.title || "",
+    description: project.description || "",
+    technologies: Array.isArray(project.technologies) ? project.technologies : [],
+    imageUrl: project.screenshotUrl || "",
+    demoUrl: legacyUrl && legacyUrl !== githubUrl ? legacyUrl : "",
+    githubUrl,
   };
-  return project.title.trim() ? project : null;
+}
+
+function normalizeProjectList(projects: Project[]): Project[] {
+  return projects.map((project, index) => ({
+    ...project,
+    id: project.id || `project-${index + 1}`,
+    title: project.title || "",
+    description: project.description || "",
+    technologies: Array.isArray(project.technologies) ? project.technologies : [],
+  }));
+}
+
+/** Prefer a saved project list; migrate a previously saved single feature, but never invent defaults. */
+export function getProjects(profile: Pick<Profile, "projects" | "featuredProject" | "links">): Project[] {
+  if (Array.isArray(profile.projects)) return normalizeProjectList(profile.projects);
+  if (Array.isArray(profile.links?.projects)) return normalizeProjectList(profile.links.projects);
+  const legacyProject = profile.featuredProject ?? profile.links?.featuredProject;
+  return legacyProject?.title ? [migrateLegacyProject(legacyProject)] : [];
 }
 
 export const UPDATED_BIO =

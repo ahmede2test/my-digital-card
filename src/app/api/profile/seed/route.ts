@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { profileTable } from "@/db/schema";
-import { DEFAULT_FEATURED_PROJECT, UPDATED_BIO } from "@/lib/profile";
+import { UPDATED_BIO } from "@/lib/profile";
 
 export async function POST() {
   try {
@@ -29,7 +29,7 @@ export async function POST() {
           email: "mailto:ahmod.elsisi@example.com",
           phone: "tel:+201000000000",
           whatsapp: "https://wa.me/201000000000",
-          featuredProject: DEFAULT_FEATURED_PROJECT,
+          projects: [],
         },
         available: true,
       })
