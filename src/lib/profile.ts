@@ -34,6 +34,8 @@ export interface ProfileLinks {
   projects?: Project[];
   /** Set after an editor save so the initial AcademyOS entry is not recreated after removal. */
   projectsInitialized?: boolean;
+  /** Version of the one-time AcademyOS cover migration applied to existing profiles. */
+  academyCoverMigrationVersion?: number;
   /** Legacy data: retained for migration into `projects`. */
   featuredProject?: FeaturedProject;
 }
@@ -53,13 +55,19 @@ export interface Profile {
   featuredProject?: FeaturedProject | null;
 }
 
+export const ACADEMY_COVER_IMAGE = "/uploads/academyos-ai-cover.png";
+
+export function withAcademyCover(images: string[]): string[] {
+  return [ACADEMY_COVER_IMAGE, ...images.filter((image) => image !== ACADEMY_COVER_IMAGE)];
+}
+
 export const INITIAL_ACADEMY_PROJECT: Project = {
   id: "academyos-ai",
   title: "AcademyOS AI",
   description:
     "A platform for academies to manage courses, teachers, schedules, assessments, and student progress in one workspace, with messaging and an AI assistant.",
   technologies: ["EdTech", "Academy Management", "AI Assistant"],
-  images: [],
+  images: [ACADEMY_COVER_IMAGE],
   demoUrl: "https://academyosai.online/",
   demoLabel: "Visit Website",
   githubUrl: "",
@@ -124,7 +132,9 @@ export function getProjects(
       ...existingAcademy,
       ...INITIAL_ACADEMY_PROJECT,
       id: existingAcademy.id,
-      images: getProjectImages(existingAcademy),
+      images: (profile.links?.academyCoverMigrationVersion || 0) >= 1
+        ? getProjectImages(existingAcademy)
+        : withAcademyCover(getProjectImages(existingAcademy)),
       githubUrl: existingAcademy.githubUrl || "",
     };
     projects = [academy, ...projects.filter((project, index) =>

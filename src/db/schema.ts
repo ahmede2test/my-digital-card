@@ -21,6 +21,7 @@ export const profileTable = pgTable("profile", {
     whatsapp?: string;
     projects?: Project[];
     projectsInitialized?: boolean;
+    academyCoverMigrationVersion?: number;
     featuredProject?: FeaturedProject;
   }>().notNull().default({}),
   available: boolean("available").notNull().default(true),
