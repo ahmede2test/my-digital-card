@@ -817,6 +817,17 @@ export default function AdminPage() {
                       </div>
                     </div>
 
+                    <label className="mb-4 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-neutral-700 bg-neutral-800/80 px-3 text-sm text-neutral-100">
+                      <input
+                        type="checkbox"
+                        checked={project.isVisible !== false}
+                        onChange={(event) => updateProjectField(project.id, "isVisible", event.target.checked)}
+                        className="h-4 w-4 accent-rose-600"
+                      />
+                      <span className="font-semibold">Show on public card</span>
+                      {project.isVisible === false && <span className="ml-auto rounded-full bg-neutral-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-neutral-300">Hidden</span>}
+                    </label>
+
                     <div className="space-y-4">
                       <div>
                         <label className={labelClasses} htmlFor={`project-title-${project.id}`}>Title</label>

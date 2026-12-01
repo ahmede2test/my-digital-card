@@ -10,6 +10,8 @@ export interface Project {
   demoUrl?: string;
   demoLabel?: string;
   githubUrl?: string;
+  /** Whether to show this project on the public card; omitted values remain visible for compatibility. */
+  isVisible?: boolean;
 }
 
 /** Legacy shape retained only to migrate saved single-featured-project profiles. */
@@ -36,6 +38,8 @@ export interface ProfileLinks {
   projectsInitialized?: boolean;
   /** Version of the one-time AcademyOS cover migration applied to existing profiles. */
   academyCoverMigrationVersion?: number;
+  /** Version of the one-time ITQAN project seed applied to existing profiles. */
+  itqanProjectMigrationVersion?: number;
   /** Legacy data: retained for migration into `projects`. */
   featuredProject?: FeaturedProject;
 }
@@ -76,6 +80,21 @@ export const INITIAL_ACADEMY_PROJECT: Project = {
   demoUrl: "https://academyosai.online/",
   demoLabel: "Visit Website",
   githubUrl: "",
+};
+
+export const INITIAL_ITQAN_PROJECT: Project = {
+  id: "itqan-academy-app",
+  title: "ITQAN Academy App",
+  description:
+    "A Flutter-based academy learning app with course browsing, video lessons, student services, profiles, and a leaderboard, backed by Supabase.",
+  technologies: ["Flutter", "Dart", "Supabase"],
+  images: [
+    "/uploads/itqan-academy/home.png",
+    "/uploads/itqan-academy/courses.png",
+    "/uploads/itqan-academy/services.png",
+    "/uploads/itqan-academy/leaderboard.png",
+  ],
+  githubUrl: "https://github.com/ahmede2test/itqan_academy",
 };
 
 export function getProjectImages(project: Pick<Project, "images" | "imageUrl">): string[] {
@@ -128,7 +147,12 @@ export function getProjects(
       ? [migrateLegacyProject(legacyProject)]
       : [];
 
-  if (hasSavedList && projects.length === 0 && profile.links?.projectsInitialized === true) return projects;
+  if (
+    hasSavedList &&
+    projects.length === 0 &&
+    profile.links?.projectsInitialized === true &&
+    (profile.links?.itqanProjectMigrationVersion || 0) >= 1
+  ) return projects;
 
   const academyIndex = projects.findIndex((project) => project.title.trim().toLowerCase() === "academyos ai");
   if (academyIndex >= 0) {
@@ -147,6 +171,13 @@ export function getProjects(
     )];
   } else if (profile.links?.projectsInitialized !== true) {
     projects = [INITIAL_ACADEMY_PROJECT, ...projects];
+  }
+
+  const hasItqanProject = projects.some((project) =>
+    project.id === INITIAL_ITQAN_PROJECT.id || project.title.trim().toLowerCase() === "itqan academy app",
+  );
+  if ((profile.links?.itqanProjectMigrationVersion || 0) < 1 && !hasItqanProject) {
+    projects = [...projects, INITIAL_ITQAN_PROJECT];
   }
   return projects.length > 0 ? projects : [INITIAL_ACADEMY_PROJECT];
 }

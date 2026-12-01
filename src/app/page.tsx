@@ -158,7 +158,7 @@ export default function HomePage() {
     return <main className="flex min-h-screen items-center justify-center bg-[#f8f6f7] text-[#37333a]">No profile found.</main>;
   }
 
-  const projects: Project[] = getProjects(profile);
+  const projects: Project[] = getProjects(profile).filter((project) => project.isVisible !== false);
   const fullName = [profile.name, profile.nameHighlight].filter(Boolean).join(" ");
   const avatarSrc = profile.avatarUrl || "/uploads/avatar-1782471975841.png";
   const jobDetails = (profile.subtitle || "").split("·").map((part) => part.trim()).filter(Boolean);
@@ -544,7 +544,6 @@ export default function HomePage() {
                   <QRCodeCanvas id="profile-card-qr" value={cardQrUrl} size={232} level="H" includeMargin bgColor="#ffffff" fgColor="#252229" />
                 </div>
                 <p className="mt-4 text-sm font-semibold text-[#302c33]">Point your camera at the code to open my digital card.</p>
-                <p className="mt-2 max-w-full break-all rounded-lg bg-[#f8f6f8] px-3 py-2 text-[11px] text-[#625c64]">{cardQrUrl}</p>
                 <div className="mt-4 grid w-full grid-cols-2 gap-2">
                   <button type="button" onClick={copyShareLink} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#ded6de] bg-white px-3 text-xs font-bold text-[#302c33] transition hover:bg-[#faf7fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]">
                     {qrCopied ? <Check aria-hidden="true" className="h-4 w-4 text-emerald-600" /> : <Copy aria-hidden="true" className="h-4 w-4" />}{qrCopied ? "Link copied" : "Copy link"}

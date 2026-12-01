@@ -30,12 +30,18 @@ function verifiedProfileResponse(profile: (typeof profileTable.$inferSelect) | u
 }
 
 const ACADEMY_COVER_MIGRATION_VERSION = 1;
+const ITQAN_PROJECT_MIGRATION_VERSION = 1;
 
 async function migrateAcademyCover(profile: typeof profileTable.$inferSelect) {
   const links = profile.links || {};
   if ((links.academyCoverMigrationVersion || 0) >= ACADEMY_COVER_MIGRATION_VERSION) return profile;
 
-  const projects = getProjects({ projects: links.projects, links, featuredProject: links.featuredProject });
+  // Include newly bundled project seeds in the response, but never write one to the
+  // database as a side effect of GET. An explicit Admin save persists the project.
+  const storedProjects = Array.isArray(links.projects) ? links.projects : [];
+  const storedItqanProject = storedProjects.some((project) => project.id === "itqan-academy-app");
+  const projects = getProjects({ projects: links.projects, links, featuredProject: links.featuredProject })
+    .filter((project) => storedItqanProject || project.id !== "itqan-academy-app");
   const academy = projects.find((project) => project.title.trim().toLowerCase() === "academyos ai");
   if (academy) {
     academy.images = withAcademyCover(getProjectImages(academy));
@@ -99,6 +105,7 @@ export async function POST(request: NextRequest) {
     links.projects = projects;
     links.projectsInitialized = true;
     links.academyCoverMigrationVersion = ACADEMY_COVER_MIGRATION_VERSION;
+    links.itqanProjectMigrationVersion = ITQAN_PROJECT_MIGRATION_VERSION;
     delete links.featuredProject;
 
     const values = {
