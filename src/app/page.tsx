@@ -13,6 +13,7 @@ import {
   Image as ImageIcon,
   Maximize2,
   Mail,
+  PanelsTopLeft,
   Phone,
   X,
 } from "lucide-react";
@@ -266,27 +267,27 @@ export default function HomePage() {
                     <article key={project.id} className="min-w-0 overflow-hidden rounded-2xl border border-[#e5dfe3] bg-white shadow-[0_10px_32px_rgba(40,25,35,0.045)]">
                       {images.length > 0 ? (
                         <section aria-label={`${project.title} project gallery`} className="w-full min-w-0 overflow-hidden bg-[#f5f2f5]">
-                          <div className="flex min-h-14 items-center justify-between gap-2 border-b border-[#e8e2e7] bg-white px-3 py-2.5 sm:px-5">
+                          <div className="flex min-h-[68px] items-center justify-between gap-2 border-b border-[#e8e2e7] bg-white px-3 py-2.5 sm:px-5">
                             <div className="flex min-w-0 items-center gap-2.5">
-                              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#fff0f6] text-[#c5005f]"><ImageIcon aria-hidden="true" className="h-4 w-4" /></span>
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#fff0f6] to-[#f7e4ee] text-[#bd075e] ring-1 ring-inset ring-[#efd9e4]"><PanelsTopLeft aria-hidden="true" className="h-4 w-4" /></span>
                               <div className="min-w-0">
-                                <p className="truncate text-xs font-bold text-[#29252d]">{project.title}</p>
-                                <p className="text-[9px] font-semibold uppercase tracking-[0.13em] text-[#827a84]">Product preview</p>
+                                <p className="truncate text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#a60050]">Project showcase</p>
+                                <p className="mt-0.5 truncate text-[13px] font-extrabold leading-tight text-[#29252d] sm:text-sm">{project.title}</p>
                               </div>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
                               {visibleThumbnails.length > 1 && (
-                                <>
-                                  <button type="button" aria-label="Show previous project screenshot" onClick={() => selectProjectImage(-1)} className="grid h-8 w-8 place-items-center rounded-lg border border-[#e8e2e7] bg-white text-[#39343d] transition hover:border-[#c5005f] hover:text-[#c5005f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]">
+                                <div className="flex items-center gap-0.5 rounded-xl border border-[#ebe6eb] bg-[#f8f6f8] p-1">
+                                  <button type="button" aria-label="Show previous project screenshot" onClick={() => selectProjectImage(-1)} className="grid h-7 w-7 place-items-center rounded-lg text-[#514b54] transition hover:bg-white hover:text-[#a60050] hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#c5005f]">
                                     <ChevronLeft aria-hidden="true" className="h-4 w-4" />
                                   </button>
-                                  <span className="min-w-[38px] text-center text-[10px] font-bold tabular-nums text-[#625c64]">{activePosition + 1} / {visibleThumbnails.length}</span>
-                                  <button type="button" aria-label="Show next project screenshot" onClick={() => selectProjectImage(1)} className="grid h-8 w-8 place-items-center rounded-lg border border-[#e8e2e7] bg-white text-[#39343d] transition hover:border-[#c5005f] hover:text-[#c5005f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]">
+                                  <span className="min-w-[42px] text-center text-[10px] font-bold tabular-nums text-[#625c64]"><span className="text-[#29252d]">{String(activePosition + 1).padStart(2, "0")}</span><span className="px-1 text-[#a99faa]">/</span>{String(visibleThumbnails.length).padStart(2, "0")}</span>
+                                  <button type="button" aria-label="Show next project screenshot" onClick={() => selectProjectImage(1)} className="grid h-7 w-7 place-items-center rounded-lg text-[#514b54] transition hover:bg-white hover:text-[#a60050] hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#c5005f]">
                                     <ChevronRight aria-hidden="true" className="h-4 w-4" />
                                   </button>
-                                </>
+                                </div>
                               )}
-                              {activeImage && <button type="button" aria-label="View screenshot full screen" onClick={() => setShowProjectImageModal(project.id)} className="grid h-8 w-8 place-items-center rounded-lg bg-[#29252d] text-white transition hover:bg-[#c5005f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>}
+                              {activeImage && <button type="button" aria-label="View screenshot full screen" onClick={() => setShowProjectImageModal(project.id)} className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-[#29252d] px-2.5 text-white shadow-sm transition hover:bg-[#a60050] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]"><Maximize2 aria-hidden="true" className="h-4 w-4" /><span className="hidden text-[10px] font-bold sm:inline">Expand</span></button>}
                             </div>
                           </div>
                           <div
