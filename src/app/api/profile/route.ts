@@ -2,17 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, MissingDatabaseUrlError } from "@/db";
 import { profileTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getProjectImages, getProjects, type Project, UPDATED_BIO, withAcademyCover } from "@/lib/profile";
+import { getProjectImages, getProjects, INITIAL_GITHUB_PROJECTS, INITIAL_ITQAN_PROJECT, type Project, UPDATED_BIO, UPDATED_HEADLINE, withAcademyCover } from "@/lib/profile";
 import { projectImageListsMatch } from "@/lib/project-image-urls";
 
 const LEGACY_SEED_BIO =
   "Architecting and developing smart, high-performance mobile applications with premium, user-centric UI/UX design layouts. Explore my professional networks and connect with me directly.";
+const PREVIOUS_DEFAULT_BIO =
+  "I build Flutter mobile apps, integrate APIs, and provide IT technical support.";
+const PREVIOUS_POLISHED_BIO =
+  "Software Engineer and Flutter Developer focused on building reliable mobile applications, integrating APIs, and delivering practical IT support. I bring a user-first approach to development and technical problem-solving, with an emphasis on clear, dependable digital experiences.";
+const LEGACY_SEED_SUBTITLE = "IT Technical Support · Orascom Construction (Contrack FM)";
 
 function profileResponse(profile: (typeof profileTable.$inferSelect) | undefined) {
   if (!profile) return null;
   return {
     ...profile,
-    bio: profile.bio === LEGACY_SEED_BIO ? UPDATED_BIO : profile.bio,
+    subtitle: profile.subtitle === LEGACY_SEED_SUBTITLE ? UPDATED_HEADLINE : profile.subtitle,
+    bio: [LEGACY_SEED_BIO, PREVIOUS_DEFAULT_BIO, PREVIOUS_POLISHED_BIO].includes(profile.bio) ? UPDATED_BIO : profile.bio,
     projects: getProjects({
       projects: profile.links?.projects,
       links: profile.links,
@@ -28,12 +34,23 @@ function verifiedProfileResponse(profile: (typeof profileTable.$inferSelect) | u
 }
 
 const ACADEMY_COVER_MIGRATION_VERSION = 1;
+const ITQAN_PROJECT_MIGRATION_VERSION = 1;
+const GITHUB_PROJECT_SEEDS_VERSION = 1;
+const BUNDLED_PROJECT_SEED_IDS = new Set([
+  INITIAL_ITQAN_PROJECT.id,
+  ...INITIAL_GITHUB_PROJECTS.map((project) => project.id),
+]);
 
 async function migrateAcademyCover(profile: typeof profileTable.$inferSelect) {
   const links = profile.links || {};
   if ((links.academyCoverMigrationVersion || 0) >= ACADEMY_COVER_MIGRATION_VERSION) return profile;
 
-  const projects = getProjects({ projects: links.projects, links, featuredProject: links.featuredProject });
+  // Include newly bundled project seeds in the response, but never write one to the
+  // database as a side effect of GET. An explicit Admin save persists the project.
+  const storedProjects = Array.isArray(links.projects) ? links.projects : [];
+  const storedSeedIds = new Set(storedProjects.map((project) => project.id));
+  const projects = getProjects({ projects: links.projects, links, featuredProject: links.featuredProject })
+    .filter((project) => !BUNDLED_PROJECT_SEED_IDS.has(project.id) || storedSeedIds.has(project.id));
   const academy = projects.find((project) => project.title.trim().toLowerCase() === "academyos ai");
   if (academy) {
     academy.images = withAcademyCover(getProjectImages(academy));
@@ -97,6 +114,8 @@ export async function POST(request: NextRequest) {
     links.projects = projects;
     links.projectsInitialized = true;
     links.academyCoverMigrationVersion = ACADEMY_COVER_MIGRATION_VERSION;
+    links.itqanProjectMigrationVersion = ITQAN_PROJECT_MIGRATION_VERSION;
+    links.githubProjectSeedsVersion = GITHUB_PROJECT_SEEDS_VERSION;
     delete links.featuredProject;
 
     const values = {

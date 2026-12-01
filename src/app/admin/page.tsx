@@ -180,6 +180,8 @@ export default function AdminPage() {
   const [message, setMessage] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [avatarPreviewFailed, setAvatarPreviewFailed] = useState(false);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [projectImageFiles, setProjectImageFiles] = useState<Record<string, File[]>>({});
   const [projectImagePreviews, setProjectImagePreviews] = useState<Record<string, string[]>>({});
   const [projectImageUrlDrafts, setProjectImageUrlDrafts] = useState<Record<string, string>>({});
@@ -195,6 +197,15 @@ export default function AdminPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!showAvatarModal) return;
+    function closeAvatarWithEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowAvatarModal(false);
+    }
+    window.addEventListener("keydown", closeAvatarWithEscape);
+    return () => window.removeEventListener("keydown", closeAvatarWithEscape);
+  }, [showAvatarModal]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -426,38 +437,44 @@ export default function AdminPage() {
     const file = e.target.files?.[0];
     if (file) {
       setSelectedFile(file);
+      setAvatarPreviewFailed(false);
       const reader = new FileReader();
       reader.onloadend = () => setPreviewUrl(reader.result as string);
       reader.readAsDataURL(file);
+      e.currentTarget.value = "";
     }
+  }
+
+  async function uploadAvatarFile(file: File): Promise<string> {
+    const data = new FormData();
+    data.append("file", file);
+    const response = await fetch("/api/upload", { method: "POST", body: data });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || typeof result.url !== "string") {
+      throw new Error(result.error || `Avatar upload failed (HTTP ${response.status}).`);
+    }
+    return result.url;
   }
 
   async function handleUpload() {
     if (!selectedFile) return;
     setUploading(true);
     try {
-      const data = new FormData();
-      data.append("file", selectedFile);
-      const res = await fetch("/api/upload", { method: "POST", body: data });
-      const result = await res.json();
-      if (res.ok && result.url) {
-        updateField("avatarUrl", result.url);
-        setSelectedFile(null);
-        setPreviewUrl(null);
-        setMessage("Image uploaded!");
-        setTimeout(() => setMessage(""), 2000);
-      } else {
-        setMessage("Upload failed.");
-      }
-    } catch (err) {
-      setMessage("Upload error.");
+      const imageUrl = await uploadAvatarFile(selectedFile);
+      updateField("avatarUrl", imageUrl);
+      setSelectedFile(null);
+      setPreviewUrl(null);
+      setAvatarPreviewFailed(false);
+      setMessage("Image uploaded. Save changes to publish it.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Avatar upload failed. Try an image URL or check Preview Blob configuration.");
     } finally {
       setUploading(false);
     }
   }
 
   async function handleSave() {
-    if (saveInProgressRef.current || saving || uploadingProjectId) return;
+    if (saveInProgressRef.current || saving || uploading || uploadingProjectId) return;
     const urlDrafts = includePendingProjectImageUrls(form.projects, projectImageUrlDrafts);
     if (urlDrafts.error) {
       setMessage(urlDrafts.error);
@@ -479,6 +496,21 @@ export default function AdminPage() {
     const totalFiles = Object.values(projectImageFiles).reduce((total, files) => total + files.length, 0);
 
     try {
+      if (selectedFile) {
+        setMessage("Uploading profile image…");
+        setUploading(true);
+        try {
+          const uploadedAvatarUrl = await uploadAvatarFile(selectedFile);
+          saveForm.avatarUrl = uploadedAvatarUrl;
+          setForm((previous) => ({ ...previous, avatarUrl: uploadedAvatarUrl }));
+          setSelectedFile(null);
+          setPreviewUrl(null);
+          setAvatarPreviewFailed(false);
+        } finally {
+          setUploading(false);
+        }
+      }
+
       if (totalFiles > 0) {
         const uploaded = await uploadPendingProjectImages(
           saveForm.projects,
@@ -570,6 +602,8 @@ export default function AdminPage() {
     "w-full px-4 py-3 bg-neutral-800 border border-neutral-700 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-rose-500/50 focus:border-rose-500 transition-all";
 
   const labelClasses = "flex items-center gap-2 text-sm font-medium text-neutral-300 mb-2";
+  const avatarPreviewSource = previewUrl || form.avatarUrl || "/uploads/profile-avatar-art.webp";
+  const avatarDisplaySource = avatarPreviewFailed ? "/uploads/profile-avatar-art.webp" : avatarPreviewSource;
 
   return (
     <div className="min-h-screen bg-neutral-900 text-white">
@@ -594,7 +628,7 @@ export default function AdminPage() {
           <h1 className="text-lg font-bold">Admin Panel</h1>
           <button
             onClick={handleSave}
-            disabled={saving || Boolean(uploadingProjectId)}
+            disabled={saving || uploading || Boolean(uploadingProjectId)}
             className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 rounded-xl font-medium text-sm transition-all disabled:from-neutral-600 disabled:to-neutral-600 disabled:opacity-100 shadow-lg"
           >
             {saving ? (
@@ -704,17 +738,42 @@ export default function AdminPage() {
               </label>
 
               {/* Preview */}
-              {(previewUrl || form.avatarUrl) && (
-                <div className="mb-3">
-                  <div className="w-16 h-16 rounded-xl border border-neutral-600 overflow-hidden">
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  aria-label="View avatar image full size"
+                  onClick={() => setShowAvatarModal(true)}
+                  className="group inline-flex items-center gap-3 rounded-xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500"
+                >
+                  <span className="relative block h-20 w-20 overflow-hidden rounded-xl border border-neutral-600 bg-neutral-900">
                     <img
-                      src={previewUrl || form.avatarUrl || ""}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
+                      src={avatarDisplaySource}
+                      alt=""
+                      onError={() => setAvatarPreviewFailed(true)}
+                      className="h-full w-full object-cover"
                     />
-                  </div>
-                </div>
-              )}
+                    <span className="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/40 group-hover:opacity-100">
+                      <Eye className="h-5 w-5" />
+                    </span>
+                  </span>
+                  <span className="max-w-48 text-xs text-neutral-300">Click the image to preview it full size.</span>
+                </button>
+                {(form.avatarUrl || selectedFile) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedFile(null);
+                      setPreviewUrl(null);
+                      setAvatarPreviewFailed(false);
+                      updateField("avatarUrl", "");
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-red-300 transition hover:bg-red-950/40 hover:text-red-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400"
+                  >
+                    <X className="h-4 w-4" /> Remove image
+                  </button>
+                )}
+                {avatarPreviewFailed && <p className="basis-full text-xs text-amber-300">The image URL could not be loaded; a fallback avatar is shown.</p>}
+              </div>
 
               {/* File Upload */}
               <input
@@ -749,9 +808,14 @@ export default function AdminPage() {
               {/* Or URL */}
               <p className="text-xs text-neutral-500 mb-1.5">Or paste image URL:</p>
               <input
-                type="text"
+                type="url"
                 value={form.avatarUrl || ""}
-                onChange={(e) => updateField("avatarUrl", e.target.value)}
+                onChange={(event) => {
+                  setSelectedFile(null);
+                  setPreviewUrl(null);
+                  setAvatarPreviewFailed(false);
+                  updateField("avatarUrl", event.target.value);
+                }}
                 className={inputClasses}
                 placeholder="https://example.com/avatar.jpg"
               />
@@ -816,6 +880,17 @@ export default function AdminPage() {
                         <button type="button" aria-label={`Delete ${project.title || `project ${index + 1}`}`} title="Delete project" onClick={() => removeProject(project.id)} className="rounded-lg p-2 text-red-300 hover:bg-red-950/60 hover:text-red-200"><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </div>
+
+                    <label className="mb-4 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-neutral-700 bg-neutral-800/80 px-3 text-sm text-neutral-100">
+                      <input
+                        type="checkbox"
+                        checked={project.isVisible !== false}
+                        onChange={(event) => updateProjectField(project.id, "isVisible", event.target.checked)}
+                        className="h-4 w-4 accent-rose-600"
+                      />
+                      <span className="font-semibold">Show on public card</span>
+                      {project.isVisible === false && <span className="ml-auto rounded-full bg-neutral-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-neutral-300">Hidden</span>}
+                    </label>
 
                     <div className="space-y-4">
                       <div>
@@ -1009,7 +1084,7 @@ export default function AdminPage() {
         <div className="flex justify-end pb-8">
           <button
             onClick={handleSave}
-            disabled={saving || Boolean(uploadingProjectId)}
+            disabled={saving || uploading || Boolean(uploadingProjectId)}
             className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 rounded-xl font-bold text-base transition-all disabled:from-neutral-600 disabled:to-neutral-600 disabled:opacity-100 shadow-lg"
           >
             {saving ? (
@@ -1020,6 +1095,43 @@ export default function AdminPage() {
             {saving ? "Saving…" : "Save All Changes"}
           </button>
         </div>
+        <AnimatePresence>
+          {showAvatarModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+              onClick={() => setShowAvatarModal(false)}
+            >
+              <motion.section
+                role="dialog"
+                aria-modal="true"
+                aria-label="Full-size avatar preview"
+                initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                className="relative flex max-h-[92dvh] max-w-[92vw] items-center justify-center rounded-2xl border border-white/15 bg-[#11131a] p-2 shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  aria-label="Close avatar preview"
+                  onClick={() => setShowAvatarModal(false)}
+                  className="absolute right-3 top-3 z-10 grid h-10 w-10 place-items-center rounded-full bg-black/70 text-white transition hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+                <img
+                  src={avatarDisplaySource}
+                  alt={`${form.name} ${form.nameHighlight} avatar preview`}
+                  onError={() => setAvatarPreviewFailed(true)}
+                  className="max-h-[86dvh] max-w-full rounded-xl object-contain"
+                />
+              </motion.section>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
