@@ -287,6 +287,15 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (!showImageModal) return;
+    function closeImageWithEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowImageModal(false);
+    }
+    window.addEventListener("keydown", closeImageWithEscape);
+    return () => window.removeEventListener("keydown", closeImageWithEscape);
+  }, [showImageModal]);
+
+  useEffect(() => {
     if (!showQrModal) return;
     function closeQrWithEscape(event: KeyboardEvent) {
       if (event.key === "Escape") setShowQrModal(false);
@@ -398,7 +407,7 @@ export default function HomePage() {
                   className="group relative h-[76px] w-[76px] shrink-0 rounded-full bg-[#c5005f] p-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c5005f] sm:h-[88px] sm:w-[88px]"
                 >
                   <span className="block h-full w-full overflow-hidden rounded-full border-2 border-white bg-[#f3f0f2]">
-                    <img src={avatarSrc} alt={fullName} className="h-full w-full object-cover" />
+                    <img src={avatarSrc} alt={fullName} onError={(event) => { event.currentTarget.src = "/uploads/profile-avatar-art.webp"; }} className="h-full w-full object-cover" />
                   </span>
                   <span role="img" aria-label={isArabic ? "شارة توثيق الملف الشخصي" : "Profile verification badge"} className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full border-[3px] border-white bg-[#1684f8] text-white shadow-sm">
                     <BadgeCheck aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.7} />
@@ -630,12 +639,15 @@ export default function HomePage() {
             onClick={() => setShowImageModal(false)}
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={text.viewProfile}
               initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.92, opacity: 0 }}
-              className="relative h-[min(80vw,360px)] w-[min(80vw,360px)] overflow-hidden rounded-3xl border-4 border-[#c5005f] bg-white shadow-2xl"
+              className="relative flex max-h-[90dvh] max-w-[92vw] items-center justify-center overflow-hidden rounded-3xl border border-white/20 bg-[#11131a] p-2 shadow-2xl"
               onClick={(event) => event.stopPropagation()}
             >
               <button type="button" aria-label={text.closeProfileImage} onClick={() => setShowImageModal(false)} className="absolute right-3 top-3 z-10 rounded-full bg-black/70 p-2 text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><X aria-hidden="true" className="h-5 w-5" /></button>
-              <img src={avatarSrc} alt={fullName} className="h-full w-full object-cover" />
+              <img src={avatarSrc} alt={fullName} onError={(event) => { event.currentTarget.src = "/uploads/profile-avatar-art.webp"; }} className="h-auto max-h-[86dvh] w-auto max-w-[88vw] rounded-2xl object-contain" />
             </motion.div>
           </motion.div>
         )}
