@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
+  BadgeCheck,
   Download,
   Globe2,
   Image as ImageIcon,
@@ -51,7 +52,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [showImageModal, setShowImageModal] = useState(false);
   const [projectImageStatus, setProjectImageStatus] = useState<Record<string, boolean>>({});
-  const [projectActiveImage, setProjectActiveImage] = useState<Record<string, number>>({});
+  const [projectActiveImage, setProjectActiveImage] = useState<Record<string, string>>({});
 
   useEffect(() => {
     async function fetchProfile() {
@@ -124,12 +125,14 @@ export default function HomePage() {
                   type="button"
                   aria-label={`View ${fullName}'s profile photo`}
                   onClick={() => setShowImageModal(true)}
-                  className="group relative h-[84px] w-[84px] shrink-0 rounded-full bg-[#c5005f] p-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c5005f]"
+                  className="group relative h-[76px] w-[76px] shrink-0 rounded-full bg-[#c5005f] p-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c5005f] sm:h-[88px] sm:w-[88px]"
                 >
                   <span className="block h-full w-full overflow-hidden rounded-full border-2 border-white bg-[#f3f0f2]">
                     <img src={avatarSrc} alt={fullName} className="h-full w-full object-cover" />
                   </span>
-                  <span className="absolute bottom-1 left-1 h-4 w-4 rounded-full border-[3px] border-white bg-emerald-600" />
+                  <span role="img" aria-label="Profile verification badge" className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full border-[3px] border-white bg-[#1684f8] text-white shadow-sm">
+                    <BadgeCheck aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.7} />
+                  </span>
                 </button>
                 <div className="min-w-0 pt-1">
                   <h1 className="break-words text-[22px] font-extrabold leading-tight tracking-[-0.035em] text-[#252229] sm:text-[27px]">
@@ -202,31 +205,40 @@ export default function HomePage() {
               <div className="space-y-4">
                 {projects.map((project) => {
                   const images = getProjectImages(project);
-                  const activeIndex = Math.min(projectActiveImage[project.id] || 0, Math.max(0, images.length - 1));
-                  const activeImage = images[activeIndex];
-                  const activeImageFailed = activeImage ? projectImageStatus[`${project.id}:${activeImage}`] : true;
                   const visibleThumbnails = images.filter((imageUrl) => !projectImageStatus[`${project.id}:${imageUrl}`]);
+                  const requestedImage = projectActiveImage[project.id];
+                  const activeImage = requestedImage && visibleThumbnails.includes(requestedImage)
+                    ? requestedImage
+                    : visibleThumbnails[0];
+                  const activeIndex = activeImage ? images.indexOf(activeImage) : 0;
                   return (
-                    <article key={project.id} className="grid min-w-0 gap-4 rounded-2xl border border-[#e5dfe3] bg-[#fffefe] p-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:p-5">
-                      <div className="flex min-w-0 flex-col items-center justify-start gap-3">
-                        {activeImage && !activeImageFailed && (
-                          <img
-                            src={activeImage}
-                            alt={`${project.title} screenshot ${activeIndex + 1}`}
-                            onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
-                            className="h-auto max-h-[70vh] w-auto max-w-full rounded-xl bg-[#f6f3f5] object-contain"
-                          />
-                        )}
-                        {images.length > 1 && visibleThumbnails.length > 1 && (
-                          <div className="flex max-w-full flex-wrap justify-center gap-2" aria-label={`${project.title} screenshot thumbnails`}>
-                            {images.map((imageUrl, imageIndex) => projectImageStatus[`${project.id}:${imageUrl}`] ? null : (
-                              <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeIndex === imageIndex} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageIndex }))} className={`h-14 w-14 overflow-hidden rounded-lg border-2 bg-white p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] ${activeIndex === imageIndex ? "border-[#c5005f]" : "border-[#e5dfe3]"}`}>
-                                <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                    <article key={project.id} className="flex min-w-0 flex-col gap-5 rounded-2xl border border-[#e5dfe3] bg-[#fffefe] p-4 sm:p-5">
+                      {images.length > 0 ? (
+                        <div className="flex w-full min-w-0 flex-col items-center justify-start gap-3 rounded-2xl border border-[#ece7eb] bg-[#fcfafb] p-2 sm:p-3">
+                          {activeImage ? (
+                            <img
+                              src={activeImage}
+                              alt={`${project.title} screenshot ${activeIndex + 1}`}
+                              onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
+                              className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full rounded-xl object-contain"
+                            />
+                          ) : (
+                            <div role="status" className="flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-xl text-center text-sm text-[#625c64]">
+                              <ImageIcon aria-hidden="true" className="h-7 w-7 text-[#a29aa2]" />
+                              <span>Images are temporarily unavailable.</span>
+                            </div>
+                          )}
+                          {images.length > 1 && visibleThumbnails.length > 0 && (
+                            <div className="flex max-w-full flex-wrap justify-center gap-2" aria-label={`${project.title} screenshot thumbnails`}>
+                              {images.map((imageUrl, imageIndex) => projectImageStatus[`${project.id}:${imageUrl}`] ? null : (
+                                <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeImage === imageUrl} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageUrl }))} className={`h-14 w-14 overflow-hidden rounded-lg border-2 bg-white p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] ${activeIndex === imageIndex ? "border-[#c5005f]" : "border-[#e5dfe3]"}`}>
+                                  <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
                       <div className="min-w-0">
                         <h3 className="break-words text-lg font-extrabold leading-snug text-[#252229]">{project.title}</h3>
                         <p className="mt-2 break-words text-sm leading-6 text-[#38343b]">{project.description}</p>

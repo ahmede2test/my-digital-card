@@ -34,6 +34,8 @@ export interface ProfileLinks {
   projects?: Project[];
   /** Set after an editor save so the initial AcademyOS entry is not recreated after removal. */
   projectsInitialized?: boolean;
+  /** Version of the one-time AcademyOS cover migration applied to existing profiles. */
+  academyCoverMigrationVersion?: number;
   /** Legacy data: retained for migration into `projects`. */
   featuredProject?: FeaturedProject;
 }
@@ -53,14 +55,24 @@ export interface Profile {
   featuredProject?: FeaturedProject | null;
 }
 
+export const ACADEMY_COVER_IMAGE = "/uploads/academyos-ai-cover.png";
+export const ACADEMY_COVER_SOURCE_URL =
+  "https://zcw9enqxd0bh44xl.public.blob.vercel-storage.com/Screenshot%202026-11-30%20203113.png";
+
+export function withAcademyCover(images: string[]): string[] {
+  return [
+    ACADEMY_COVER_IMAGE,
+    ...images.filter((image) => image !== ACADEMY_COVER_IMAGE && image !== ACADEMY_COVER_SOURCE_URL),
+  ];
+}
+
 export const INITIAL_ACADEMY_PROJECT: Project = {
   id: "academyos-ai",
   title: "AcademyOS AI",
   description:
     "A platform for academies to manage courses, teachers, schedules, assessments, and student progress in one workspace, with messaging and an AI assistant.",
   technologies: ["EdTech", "Academy Management", "AI Assistant"],
-  // Screenshot attachment was not present in the workspace for this edit; add it from Admin.
-  images: [],
+  images: [ACADEMY_COVER_IMAGE],
   demoUrl: "https://academyosai.online/",
   demoLabel: "Visit Website",
   githubUrl: "",
@@ -124,7 +136,10 @@ export function getProjects(
     const academy: Project = {
       ...existingAcademy,
       ...INITIAL_ACADEMY_PROJECT,
-      images: getProjectImages(existingAcademy),
+      id: existingAcademy.id,
+      images: (profile.links?.academyCoverMigrationVersion || 0) >= 1
+        ? getProjectImages(existingAcademy)
+        : withAcademyCover(getProjectImages(existingAcademy)),
       githubUrl: existingAcademy.githubUrl || "",
     };
     projects = [academy, ...projects.filter((project, index) =>

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, MissingDatabaseUrlError } from "@/db";
 import { profileTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getProjects, UPDATED_BIO } from "@/lib/profile";
+import { getProjectImages, getProjects, type Project, UPDATED_BIO, withAcademyCover } from "@/lib/profile";
+import { projectImageListsMatch } from "@/lib/project-image-urls";
 
 const LEGACY_SEED_BIO =
   "Architecting and developing smart, high-performance mobile applications with premium, user-centric UI/UX design layouts. Explore my professional networks and connect with me directly.";
@@ -20,10 +21,49 @@ function profileResponse(profile: (typeof profileTable.$inferSelect) | undefined
   };
 }
 
+function verifiedProfileResponse(profile: (typeof profileTable.$inferSelect) | undefined, projects: Project[]) {
+  const responseProfile = profileResponse(profile);
+  if (!responseProfile || !projectImageListsMatch(projects, responseProfile.projects)) return null;
+  return responseProfile;
+}
+
+const ACADEMY_COVER_MIGRATION_VERSION = 1;
+
+async function migrateAcademyCover(profile: typeof profileTable.$inferSelect) {
+  const links = profile.links || {};
+  if ((links.academyCoverMigrationVersion || 0) >= ACADEMY_COVER_MIGRATION_VERSION) return profile;
+
+  const projects = getProjects({ projects: links.projects, links, featuredProject: links.featuredProject });
+  const academy = projects.find((project) => project.title.trim().toLowerCase() === "academyos ai");
+  if (academy) {
+    academy.images = withAcademyCover(getProjectImages(academy));
+    academy.imageUrl = undefined;
+  }
+  const migratedLinks = {
+    ...links,
+    projects,
+    academyCoverMigrationVersion: ACADEMY_COVER_MIGRATION_VERSION,
+  };
+
+  try {
+    const [updated] = await getDb()
+      .update(profileTable)
+      .set({ links: migratedLinks, updatedAt: new Date() })
+      .where(eq(profileTable.id, profile.id))
+      .returning();
+    return updated || { ...profile, links: migratedLinks };
+  } catch {
+    // Still render the bundled cover; a later Admin save persists the migration marker.
+    return { ...profile, links: migratedLinks };
+  }
+}
+
 export async function GET() {
   try {
     const profiles = await getDb().select().from(profileTable).limit(1);
-    return NextResponse.json({ profile: profileResponse(profiles[0]) }, { status: 200 });
+    const profile = profiles[0];
+    const migratedProfile = profile ? await migrateAcademyCover(profile) : undefined;
+    return NextResponse.json({ profile: profileResponse(migratedProfile) }, { status: 200 });
   } catch (error) {
     if (error instanceof MissingDatabaseUrlError) return NextResponse.json({ error: error.message }, { status: 503 });
     console.error("Error fetching profile");
@@ -47,8 +87,16 @@ export async function POST(request: NextRequest) {
     if (projects.some((project: { title?: string }) => !project.title?.trim())) {
       return NextResponse.json({ error: "Every project needs a title" }, { status: 400 });
     }
+    if ((links.academyCoverMigrationVersion || 0) < ACADEMY_COVER_MIGRATION_VERSION) {
+      const academy = projects.find((project: Project) => project.title.trim().toLowerCase() === "academyos ai");
+      if (academy) {
+        academy.images = withAcademyCover(getProjectImages(academy));
+        academy.imageUrl = undefined;
+      }
+    }
     links.projects = projects;
     links.projectsInitialized = true;
+    links.academyCoverMigrationVersion = ACADEMY_COVER_MIGRATION_VERSION;
     delete links.featuredProject;
 
     const values = {
@@ -65,7 +113,13 @@ export async function POST(request: NextRequest) {
 
     if (profiles.length === 0) {
       const [newProfile] = await getDb().insert(profileTable).values(values).returning();
-      return NextResponse.json({ profile: profileResponse(newProfile) }, { status: 201 });
+      if (!newProfile) return NextResponse.json({ error: "Profile insert returned no row." }, { status: 500 });
+      const [readbackProfile] = await getDb().select().from(profileTable).where(eq(profileTable.id, newProfile.id)).limit(1);
+      const responseProfile = verifiedProfileResponse(readbackProfile, projects);
+      if (!responseProfile) {
+        return NextResponse.json({ error: "Profile save verification failed: the database readback did not preserve every submitted project image and its order." }, { status: 500 });
+      }
+      return NextResponse.json({ profile: responseProfile }, { status: 201 });
     }
 
     const [updatedProfile] = await getDb()
@@ -73,7 +127,13 @@ export async function POST(request: NextRequest) {
       .set({ ...values, updatedAt: new Date() })
       .where(eq(profileTable.id, profiles[0].id))
       .returning();
-    return NextResponse.json({ profile: profileResponse(updatedProfile) }, { status: 200 });
+    if (!updatedProfile) return NextResponse.json({ error: "Profile update returned no row." }, { status: 500 });
+    const [readbackProfile] = await getDb().select().from(profileTable).where(eq(profileTable.id, updatedProfile.id)).limit(1);
+    const responseProfile = verifiedProfileResponse(readbackProfile, projects);
+    if (!responseProfile) {
+      return NextResponse.json({ error: "Profile save verification failed: the database readback did not preserve every submitted project image and its order." }, { status: 500 });
+    }
+    return NextResponse.json({ profile: responseProfile }, { status: 200 });
   } catch (error) {
     if (error instanceof MissingDatabaseUrlError) return NextResponse.json({ error: error.message }, { status: 503 });
     console.error("Error saving profile");
