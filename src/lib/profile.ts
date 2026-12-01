@@ -12,6 +12,8 @@ export interface Project {
   githubUrl?: string;
   /** Whether to show this project on the public card; omitted values remain visible for compatibility. */
   isVisible?: boolean;
+  /** Distinguishes real screenshots, project photography, and illustrative portfolio artwork. */
+  imagePresentation?: "screenshots" | "photography" | "illustration";
 }
 
 /** Legacy shape retained only to migrate saved single-featured-project profiles. */
@@ -40,6 +42,8 @@ export interface ProfileLinks {
   academyCoverMigrationVersion?: number;
   /** Version of the one-time ITQAN project seed applied to existing profiles. */
   itqanProjectMigrationVersion?: number;
+  /** Version of the one-time GitHub portfolio project seeds applied to existing profiles. */
+  githubProjectSeedsVersion?: number;
   /** Legacy data: retained for migration into `projects`. */
   featuredProject?: FeaturedProject;
 }
@@ -94,8 +98,49 @@ export const INITIAL_ITQAN_PROJECT: Project = {
     "/uploads/itqan-academy/services.png",
     "/uploads/itqan-academy/leaderboard.png",
   ],
+  imagePresentation: "screenshots",
   githubUrl: "https://github.com/ahmede2test/itqan_academy",
 };
+
+/** Curated from public repositories in the account, with verified project artwork. */
+export const INITIAL_GITHUB_PROJECTS: Project[] = [
+  {
+    id: "bahr-al-baqar-showcase",
+    title: "Bahr Al-Baqar Interactive Showcase",
+    description:
+      "A cinematic web showcase for the Bahr Al-Baqar Water Reclamation Plant, highlighting its treatment process, facility infrastructure, and national impact.",
+    technologies: ["React", "TypeScript", "Tailwind CSS", "Framer Motion"],
+    images: [
+      "/uploads/bahr-al-baqar/hero-aerial-view.jpg",
+      "/uploads/bahr-al-baqar/water-intake-pumping.jpeg",
+      "/uploads/bahr-al-baqar/admin-night-view.jpg",
+    ],
+    imagePresentation: "photography",
+    githubUrl: "https://github.com/ahmede2test/BTP",
+  },
+  {
+    id: "bookly-app",
+    title: "Bookly App",
+    description:
+      "A Flutter book-discovery and reading app with search, detailed book information, and in-app reading powered by a REST API.",
+    technologies: ["Flutter", "Dart", "Cubit", "REST API"],
+    images: ["/uploads/bookly-cover.webp"],
+    imagePresentation: "illustration",
+    demoUrl: "https://drive.google.com/file/d/13Qd94n5waX85UtodoqVscBdjhIk40Zv5/view?usp=sharing",
+    demoLabel: "Watch Demo",
+    githubUrl: "https://github.com/ahmede2test/bookly_app",
+  },
+  {
+    id: "nebula-chat",
+    title: "Nebula Chat",
+    description:
+      "A Flutter messaging app with real-time voice and video calling using WebRTC, with Firebase-backed call signaling.",
+    technologies: ["Flutter", "Dart", "Firebase", "WebRTC"],
+    images: ["/uploads/nebula-chat-cover.webp"],
+    imagePresentation: "illustration",
+    githubUrl: "https://github.com/ahmede2test/chat_app",
+  },
+];
 
 export function getProjectImages(project: Pick<Project, "images" | "imageUrl">): string[] {
   if (Array.isArray(project.images)) return project.images.filter((url) => typeof url === "string" && url.trim().length > 0);
@@ -151,7 +196,8 @@ export function getProjects(
     hasSavedList &&
     projects.length === 0 &&
     profile.links?.projectsInitialized === true &&
-    (profile.links?.itqanProjectMigrationVersion || 0) >= 1
+    (profile.links?.itqanProjectMigrationVersion || 0) >= 1 &&
+    (profile.links?.githubProjectSeedsVersion || 0) >= 1
   ) return projects;
 
   const academyIndex = projects.findIndex((project) => project.title.trim().toLowerCase() === "academyos ai");
@@ -178,6 +224,13 @@ export function getProjects(
   );
   if ((profile.links?.itqanProjectMigrationVersion || 0) < 1 && !hasItqanProject) {
     projects = [...projects, INITIAL_ITQAN_PROJECT];
+  }
+
+  if ((profile.links?.githubProjectSeedsVersion || 0) < 1) {
+    const additionalProjects = INITIAL_GITHUB_PROJECTS.filter((seed) =>
+      !projects.some((project) => project.id === seed.id || project.title.trim().toLowerCase() === seed.title.toLowerCase()),
+    );
+    projects = [...projects, ...additionalProjects];
   }
   return projects.length > 0 ? projects : [INITIAL_ACADEMY_PROJECT];
 }

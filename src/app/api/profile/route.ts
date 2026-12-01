@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, MissingDatabaseUrlError } from "@/db";
 import { profileTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getProjectImages, getProjects, type Project, UPDATED_BIO, withAcademyCover } from "@/lib/profile";
+import { getProjectImages, getProjects, INITIAL_GITHUB_PROJECTS, INITIAL_ITQAN_PROJECT, type Project, UPDATED_BIO, withAcademyCover } from "@/lib/profile";
 import { projectImageListsMatch } from "@/lib/project-image-urls";
 
 const LEGACY_SEED_BIO =
@@ -31,6 +31,11 @@ function verifiedProfileResponse(profile: (typeof profileTable.$inferSelect) | u
 
 const ACADEMY_COVER_MIGRATION_VERSION = 1;
 const ITQAN_PROJECT_MIGRATION_VERSION = 1;
+const GITHUB_PROJECT_SEEDS_VERSION = 1;
+const BUNDLED_PROJECT_SEED_IDS = new Set([
+  INITIAL_ITQAN_PROJECT.id,
+  ...INITIAL_GITHUB_PROJECTS.map((project) => project.id),
+]);
 
 async function migrateAcademyCover(profile: typeof profileTable.$inferSelect) {
   const links = profile.links || {};
@@ -39,9 +44,9 @@ async function migrateAcademyCover(profile: typeof profileTable.$inferSelect) {
   // Include newly bundled project seeds in the response, but never write one to the
   // database as a side effect of GET. An explicit Admin save persists the project.
   const storedProjects = Array.isArray(links.projects) ? links.projects : [];
-  const storedItqanProject = storedProjects.some((project) => project.id === "itqan-academy-app");
+  const storedSeedIds = new Set(storedProjects.map((project) => project.id));
   const projects = getProjects({ projects: links.projects, links, featuredProject: links.featuredProject })
-    .filter((project) => storedItqanProject || project.id !== "itqan-academy-app");
+    .filter((project) => !BUNDLED_PROJECT_SEED_IDS.has(project.id) || storedSeedIds.has(project.id));
   const academy = projects.find((project) => project.title.trim().toLowerCase() === "academyos ai");
   if (academy) {
     academy.images = withAcademyCover(getProjectImages(academy));
@@ -106,6 +111,7 @@ export async function POST(request: NextRequest) {
     links.projectsInitialized = true;
     links.academyCoverMigrationVersion = ACADEMY_COVER_MIGRATION_VERSION;
     links.itqanProjectMigrationVersion = ITQAN_PROJECT_MIGRATION_VERSION;
+    links.githubProjectSeedsVersion = GITHUB_PROJECT_SEEDS_VERSION;
     delete links.featuredProject;
 
     const values = {
