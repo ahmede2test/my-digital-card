@@ -6,9 +6,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
   BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Globe2,
   Image as ImageIcon,
+  Maximize2,
   Mail,
   Phone,
   X,
@@ -51,6 +54,7 @@ export default function HomePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [showImageModal, setShowImageModal] = useState(false);
+  const [showProjectImageModal, setShowProjectImageModal] = useState<string | null>(null);
   const [projectImageStatus, setProjectImageStatus] = useState<Record<string, boolean>>({});
   const [projectActiveImage, setProjectActiveImage] = useState<Record<string, string>>({});
 
@@ -76,6 +80,30 @@ export default function HomePage() {
     fetchProfile();
   }, []);
 
+  useEffect(() => {
+    if (!showProjectImageModal || !profile) return;
+    const currentProfile: Profile = profile;
+    function handleGalleryKeys(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setShowProjectImageModal(null);
+        return;
+      }
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const project = getProjects(currentProfile).find((item) => item.id === showProjectImageModal);
+      if (!project) return;
+      const available = getProjectImages(project).filter((imageUrl) => !projectImageStatus[`${project.id}:${imageUrl}`]);
+      if (available.length < 2) return;
+      event.preventDefault();
+      const currentImage = projectActiveImage[project.id];
+      const currentIndex = Math.max(0, available.indexOf(currentImage));
+      const offset = event.key === "ArrowRight" ? 1 : -1;
+      const nextIndex = (currentIndex + offset + available.length) % available.length;
+      setProjectActiveImage((previous) => ({ ...previous, [project.id]: available[nextIndex] }));
+    }
+    window.addEventListener("keydown", handleGalleryKeys);
+    return () => window.removeEventListener("keydown", handleGalleryKeys);
+  }, [showProjectImageModal, profile, projectActiveImage, projectImageStatus]);
+
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f8f6f7]">
@@ -95,6 +123,18 @@ export default function HomePage() {
   const roleLine = jobDetails.length > 1 ? jobDetails.slice(0, 2).join(" · ") : profile.subtitle;
   const phoneHref = cleanContactValue(profile.links?.phone, "tel");
   const emailHref = cleanContactValue(profile.links?.email, "mailto");
+  const projectModal = showProjectImageModal
+    ? projects.find((project) => project.id === showProjectImageModal) || null
+    : null;
+  const projectModalImages = projectModal
+    ? getProjectImages(projectModal).filter((imageUrl) => !projectImageStatus[`${projectModal.id}:${imageUrl}`])
+    : [];
+  const projectModalImage = projectModal
+    ? projectModalImages.includes(projectActiveImage[projectModal.id])
+      ? projectActiveImage[projectModal.id]
+      : projectModalImages[0]
+    : undefined;
+  const projectModalIndex = projectModalImage ? projectModalImages.indexOf(projectModalImage) : -1;
 
   return (
     <main className="min-h-screen bg-[#f8f6f7] px-4 py-6 text-[#252229] sm:px-6 sm:py-10">
@@ -201,7 +241,11 @@ export default function HomePage() {
               aria-labelledby="projects-heading"
               className="min-w-0 rounded-[28px] border border-[#e6dfe4] bg-white p-5 shadow-[0_18px_55px_rgba(40,25,35,0.07)] sm:p-8"
             >
-              <h2 id="projects-heading" className="mb-5 text-2xl font-extrabold tracking-[-0.03em] text-[#252229]">Projects</h2>
+              <div className="mb-5">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#c5005f]">Portfolio</p>
+                <h2 id="projects-heading" className="mt-1 text-2xl font-extrabold tracking-[-0.03em] text-[#252229]">Selected work</h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#625c64]">Software engineering projects, presented in detail.</p>
+              </div>
               <div className="space-y-4">
                 {projects.map((project) => {
                   const images = getProjectImages(project);
@@ -210,34 +254,79 @@ export default function HomePage() {
                   const activeImage = requestedImage && visibleThumbnails.includes(requestedImage)
                     ? requestedImage
                     : visibleThumbnails[0];
-                  const activeIndex = activeImage ? images.indexOf(activeImage) : 0;
+                  const activeIndex = activeImage ? images.indexOf(activeImage) : -1;
+                  const activePosition = activeImage ? visibleThumbnails.indexOf(activeImage) : -1;
+                  const selectProjectImage = (offset: number) => {
+                    const nextPosition = (activePosition + offset + visibleThumbnails.length) % visibleThumbnails.length;
+                    const nextImage = visibleThumbnails[nextPosition];
+                    if (nextImage) setProjectActiveImage((previous) => ({ ...previous, [project.id]: nextImage }));
+                  };
                   return (
                     <article key={project.id} className="flex min-w-0 flex-col gap-5 rounded-2xl border border-[#e5dfe3] bg-[#fffefe] p-4 sm:p-5">
                       {images.length > 0 ? (
-                        <div className="flex w-full min-w-0 flex-col items-center justify-start gap-3 rounded-2xl border border-[#ece7eb] bg-[#fcfafb] p-2 sm:p-3">
-                          {activeImage ? (
-                            <img
-                              src={activeImage}
-                              alt={`${project.title} screenshot ${activeIndex + 1}`}
-                              onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
-                              className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full rounded-xl object-contain"
-                            />
-                          ) : (
-                            <div role="status" className="flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-xl text-center text-sm text-[#625c64]">
-                              <ImageIcon aria-hidden="true" className="h-7 w-7 text-[#a29aa2]" />
-                              <span>Images are temporarily unavailable.</span>
-                            </div>
-                          )}
-                          {images.length > 1 && visibleThumbnails.length > 0 && (
-                            <div className="flex max-w-full flex-wrap justify-center gap-2" aria-label={`${project.title} screenshot thumbnails`}>
+                        <section aria-label={`${project.title} project gallery`} className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#e8e2e7] bg-[#fcfafb] p-2 sm:p-3">
+                          <div className="relative isolate aspect-video w-full overflow-hidden rounded-xl border border-[#ebe6eb] bg-[radial-gradient(ellipse_at_top,#ffffff_0%,#f1edf2_100%)]">
+                            {activeImage ? (
+                              <>
+                                <button
+                                  type="button"
+                                  aria-label={`Expand ${project.title} screenshot ${activeIndex + 1}`}
+                                  onClick={() => setShowProjectImageModal(project.id)}
+                                  className="absolute inset-0 z-0 flex h-full w-full items-center justify-center p-2 sm:p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]"
+                                >
+                                  <motion.img
+                                    key={activeImage}
+                                    src={activeImage}
+                                    alt={`${project.title} screenshot ${activeIndex + 1}`}
+                                    initial={{ opacity: 0, scale: 0.99 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    transition={{ duration: 0.22, ease: "easeOut" }}
+                                    onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
+                                    className="h-full w-full object-contain drop-shadow-[0_12px_20px_rgba(31,26,35,0.12)]"
+                                  />
+                                </button>
+                                <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between sm:inset-x-4 sm:top-4">
+                                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/90 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#39343d] shadow-sm backdrop-blur">
+                                    <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 text-[#c5005f]" /> Project preview
+                                  </span>
+                                  <span className="rounded-full border border-white/80 bg-white/90 px-3 py-1.5 text-[10px] font-bold tabular-nums text-[#39343d] shadow-sm backdrop-blur">
+                                    {activePosition + 1} <span className="text-[#918993]">/</span> {visibleThumbnails.length}
+                                  </span>
+                                </div>
+                                {visibleThumbnails.length > 1 && (
+                                  <>
+                                    <button type="button" aria-label="Show previous project screenshot" onClick={() => selectProjectImage(-1)} className="absolute left-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-white/90 text-[#29252d] shadow-lg backdrop-blur transition hover:scale-105 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] sm:left-4 sm:h-11 sm:w-11">
+                                      <ChevronLeft aria-hidden="true" className="h-5 w-5" />
+                                    </button>
+                                    <button type="button" aria-label="Show next project screenshot" onClick={() => selectProjectImage(1)} className="absolute right-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-white/90 text-[#29252d] shadow-lg backdrop-blur transition hover:scale-105 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] sm:right-4 sm:h-11 sm:w-11">
+                                      <ChevronRight aria-hidden="true" className="h-5 w-5" />
+                                    </button>
+                                  </>
+                                )}
+                                <button type="button" aria-label="View screenshot full screen" onClick={() => setShowProjectImageModal(project.id)} className="absolute bottom-3 right-3 z-10 inline-flex min-h-9 items-center gap-2 rounded-full border border-white/80 bg-white/90 px-3 text-[10px] font-bold text-[#29252d] shadow-md backdrop-blur transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] sm:bottom-4 sm:right-4">
+                                  <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" /> View full size
+                                </button>
+                              </>
+                            ) : (
+                              <div role="status" className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-[#625c64]">
+                                <ImageIcon aria-hidden="true" className="h-7 w-7 text-[#a29aa2]" />
+                                <span>Project screenshots are temporarily unavailable.</span>
+                              </div>
+                            )}
+                          </div>
+                          {visibleThumbnails.length > 1 && (
+                            <div className="mt-3 flex w-full gap-2 overflow-x-auto pb-1" aria-label={`${project.title} screenshot thumbnails`}>
                               {images.map((imageUrl, imageIndex) => projectImageStatus[`${project.id}:${imageUrl}`] ? null : (
-                                <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeImage === imageUrl} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageUrl }))} className={`h-14 w-14 overflow-hidden rounded-lg border-2 bg-white p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] ${activeIndex === imageIndex ? "border-[#c5005f]" : "border-[#e5dfe3]"}`}>
-                                  <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
+                                <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeImage === imageUrl} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageUrl }))} className={`group flex w-[92px] shrink-0 flex-col gap-1.5 rounded-xl border p-1.5 text-left transition sm:w-[112px] ${activeImage === imageUrl ? "border-[#c5005f] bg-[#fff2f8] shadow-[0_4px_14px_rgba(197,0,95,0.12)]" : "border-[#e5dfe3] bg-white hover:border-[#c9bdc7]"}`}>
+                                  <span className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-md bg-[#f1edf2]">
+                                    <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
+                                  </span>
+                                  <span className={`truncate px-0.5 text-[9px] font-bold uppercase tracking-wide ${activeImage === imageUrl ? "text-[#a60050]" : "text-[#625c64]"}`}>{imageIndex === 0 ? "Cover" : `Screen ${imageIndex + 1}`}</span>
                                 </button>
                               ))}
                             </div>
                           )}
-                        </div>
+                        </section>
                       ) : null}
                       <div className="min-w-0">
                         <h3 className="break-words text-lg font-extrabold leading-snug text-[#252229]">{project.title}</h3>
@@ -283,6 +372,72 @@ export default function HomePage() {
               <button type="button" aria-label="Close profile photo" onClick={() => setShowImageModal(false)} className="absolute right-3 top-3 z-10 rounded-full bg-black/70 p-2 text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><X aria-hidden="true" className="h-5 w-5" /></button>
               <img src={avatarSrc} alt={fullName} className="h-full w-full object-cover" />
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showProjectImageModal && projectModal && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#17151a]/95 p-3 backdrop-blur-md sm:p-6"
+            onClick={() => setShowProjectImageModal(null)}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${projectModal.title} screenshot gallery`}
+              initial={{ opacity: 0, scale: 0.97, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 10 }}
+              className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#211f25] shadow-2xl sm:rounded-3xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-4 py-3 text-white sm:px-6 sm:py-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold sm:text-base">{projectModal.title}</p>
+                  <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">Project screenshots{projectModalIndex >= 0 ? ` · ${projectModalIndex + 1} of ${projectModalImages.length}` : ""}</p>
+                </div>
+                <button type="button" aria-label="Close screenshot gallery" onClick={() => setShowProjectImageModal(null)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  <X aria-hidden="true" className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_center,#37333c_0%,#211f25_75%)] p-3 sm:p-6">
+                {projectModalImage ? (
+                  <img
+                    src={projectModalImage}
+                    alt={`${projectModal.title} screenshot ${projectModalIndex + 1}`}
+                    onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${projectModal.id}:${projectModalImage}`]: true }))}
+                    className="max-h-[68dvh] max-w-full rounded-lg object-contain shadow-2xl sm:rounded-xl"
+                  />
+                ) : (
+                  <p role="status" className="text-center text-sm text-white/70">Project screenshots are temporarily unavailable.</p>
+                )}
+                {projectModalImages.length > 1 && (
+                  <>
+                    <button type="button" aria-label="Previous screenshot" onClick={() => {
+                      const nextIndex = (projectModalIndex - 1 + projectModalImages.length) % projectModalImages.length;
+                      setProjectActiveImage((previous) => ({ ...previous, [projectModal.id]: projectModalImages[nextIndex] }));
+                    }} className="absolute left-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/45 text-white shadow-lg transition hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-5 sm:h-12 sm:w-12">
+                      <ChevronLeft aria-hidden="true" className="h-6 w-6" />
+                    </button>
+                    <button type="button" aria-label="Next screenshot" onClick={() => {
+                      const nextIndex = (projectModalIndex + 1) % projectModalImages.length;
+                      setProjectActiveImage((previous) => ({ ...previous, [projectModal.id]: projectModalImages[nextIndex] }));
+                    }} className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/45 text-white shadow-lg transition hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-5 sm:h-12 sm:w-12">
+                      <ChevronRight aria-hidden="true" className="h-6 w-6" />
+                    </button>
+                  </>
+                )}
+              </div>
+              {projectModalImages.length > 1 && (
+                <div className="flex shrink-0 gap-2 overflow-x-auto border-t border-white/10 px-4 py-3 sm:px-6">
+                  {projectModalImages.map((imageUrl, imageIndex) => (
+                    <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Open screenshot ${imageIndex + 1}`} aria-pressed={projectModalImage === imageUrl} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [projectModal.id]: imageUrl }))} className={`h-12 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-white/5 p-0.5 transition sm:h-14 sm:w-24 ${projectModalImage === imageUrl ? "border-[#ff4c9d]" : "border-white/15 hover:border-white/40"}`}>
+                    <img src={imageUrl} alt="" className="h-full w-full rounded-md object-contain" />
+                  </button>
+                  ))}
+                </div>
+              )}
+            </motion.section>
           </motion.div>
         )}
       </AnimatePresence>
