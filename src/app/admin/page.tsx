@@ -278,11 +278,39 @@ export default function AdminPage() {
   }
 
   function selectProjectImages(projectId: string, selection?: FileList | null) {
-    const files = Array.from(selection || []);
-    if (!files.length) return;
-    (projectImagePreviews[projectId] || []).forEach((preview) => URL.revokeObjectURL(preview));
-    setProjectImageFiles((previous) => ({ ...previous, [projectId]: files }));
-    setProjectImagePreviews((previous) => ({ ...previous, [projectId]: files.map((file) => URL.createObjectURL(file)) }));
+    const selectedFiles = Array.from(selection || []);
+    if (!selectedFiles.length) return;
+    const currentFiles = projectImageFiles[projectId] || [];
+    const existingKeys = new Set(currentFiles.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
+    const newFiles = selectedFiles.filter((file) => {
+      const key = `${file.name}:${file.size}:${file.lastModified}`;
+      if (existingKeys.has(key)) return false;
+      existingKeys.add(key);
+      return true;
+    });
+    if (!newFiles.length) {
+      setMessage("Those images are already in the upload queue.");
+      return;
+    }
+    setProjectImageFiles((previous) => ({ ...previous, [projectId]: [...(previous[projectId] || []), ...newFiles] }));
+    setProjectImagePreviews((previous) => ({
+      ...previous,
+      [projectId]: [...(previous[projectId] || []), ...newFiles.map((file) => URL.createObjectURL(file))],
+    }));
+    setMessage(`${newFiles.length} image(s) added to the upload queue.`);
+  }
+
+  function removePendingProjectImage(projectId: string, index: number) {
+    const previews = projectImagePreviews[projectId] || [];
+    if (previews[index]) URL.revokeObjectURL(previews[index]);
+    setProjectImageFiles((previous) => ({
+      ...previous,
+      [projectId]: (previous[projectId] || []).filter((_, fileIndex) => fileIndex !== index),
+    }));
+    setProjectImagePreviews((previous) => ({
+      ...previous,
+      [projectId]: (previous[projectId] || []).filter((_, previewIndex) => previewIndex !== index),
+    }));
   }
 
   function moveProjectImage(projectId: string, index: number, direction: -1 | 1) {
@@ -310,7 +338,12 @@ export default function AdminPage() {
     }
     const project = form.projects.find((item) => item.id === projectId);
     if (!project) return;
-    updateProjectImages(projectId, [...getProjectImages(project), imageUrl]);
+    const currentImages = getProjectImages(project);
+    if (currentImages.includes(imageUrl)) {
+      setMessage("That image is already in this project.");
+      return;
+    }
+    updateProjectImages(projectId, [...currentImages, imageUrl]);
     setProjectImageUrlDrafts((previous) => ({ ...previous, [projectId]: "" }));
   }
 
@@ -828,18 +861,36 @@ export default function AdminPage() {
                           <button type="button" onClick={() => addProjectImageUrl(project.id)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-neutral-700 px-4 text-sm font-semibold hover:bg-neutral-600"><Plus className="h-4 w-4" /> Add URL</button>
                         </div>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <label htmlFor={`project-image-files-${project.id}`} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-neutral-600 px-3 text-xs font-semibold text-neutral-100 hover:bg-neutral-700">
-                            <Upload className="h-4 w-4" /> {pendingFiles.length ? `${pendingFiles.length} image(s) selected` : "Choose multiple images"}
+                          <label htmlFor={`project-image-files-${project.id}`} aria-disabled={uploadingProjectId === project.id || saving} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-neutral-600 px-3 text-xs font-semibold text-neutral-100 ${uploadingProjectId === project.id || saving ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-neutral-700"}`}>
+                            <Upload className="h-4 w-4" /> {pendingFiles.length ? "Add more images" : "Choose multiple images"}
                           </label>
-                          <input id={`project-image-files-${project.id}`} type="file" accept="image/*" multiple className="sr-only" onChange={(event) => { selectProjectImages(project.id, event.target.files); event.currentTarget.value = ""; }} />
+                          <input id={`project-image-files-${project.id}`} type="file" accept="image/*" multiple disabled={uploadingProjectId === project.id || saving} className="sr-only" onChange={(event) => { selectProjectImages(project.id, event.target.files); event.currentTarget.value = ""; }} />
                           {pendingFiles.length > 0 && (
                             <button type="button" disabled={uploadingProjectId === project.id || saving} onClick={() => uploadProjectImages(project.id)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#c5005f] px-3 text-xs font-semibold text-white transition hover:bg-[#a60050] disabled:bg-neutral-600">
                               {uploadingProjectId === project.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload selected to storage
                             </button>
                           )}
                         </div>
-                        {pendingPreviews.length > 0 && <div className="mt-3 flex flex-wrap gap-2" aria-label="Selected images preview">{pendingPreviews.map((preview, previewIndex) => <img key={`${preview}-${previewIndex}`} src={preview} alt={`Selected image ${previewIndex + 1} preview`} className="h-20 w-20 rounded-lg border border-neutral-600 object-contain" />)}</div>}
-                        <p className="mt-2 text-xs text-neutral-400">Upload one or several images to existing Vercel Blob storage, or add public image URLs. Reorder to choose the cover.</p>
+                        {pendingPreviews.length > 0 && (
+                          <div className="mt-3 rounded-xl border border-neutral-700 bg-neutral-900/70 p-3" aria-label="Selected images preview">
+                            <div className="mb-3 flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-neutral-200">Ready to upload <span className="text-neutral-400">· {pendingFiles.length} image(s)</span></p>
+                              <span className="text-[11px] text-neutral-400">Added in this order</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                              {pendingPreviews.map((preview, previewIndex) => (
+                                <div key={`${preview}-${previewIndex}`} className="relative min-w-0 overflow-hidden rounded-lg border border-neutral-700 bg-neutral-800">
+                                  <img src={preview} alt={`Selected image ${previewIndex + 1} preview`} className="h-24 w-full object-contain" />
+                                  <div className="flex items-center justify-between gap-1 border-t border-neutral-700 px-2 py-1.5">
+                                    <span className="truncate text-[10px] text-neutral-300">{pendingFiles[previewIndex]?.name || `Image ${previewIndex + 1}`}</span>
+                                    <button type="button" aria-label={`Remove selected image ${previewIndex + 1}`} title="Remove from upload queue" disabled={uploadingProjectId === project.id || saving} onClick={() => removePendingProjectImage(project.id, previewIndex)} className="shrink-0 rounded-md p-1 text-neutral-300 hover:bg-red-950/60 hover:text-red-200 disabled:opacity-50"><X className="h-4 w-4" /></button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        <p className="mt-2 text-xs text-neutral-400">Choose several at once or add more before uploading. Your existing project images stay in place; newly uploaded images are appended and can be reordered before saving.</p>
                       </div>
 
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

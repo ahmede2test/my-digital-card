@@ -52,7 +52,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [showImageModal, setShowImageModal] = useState(false);
   const [projectImageStatus, setProjectImageStatus] = useState<Record<string, boolean>>({});
-  const [projectActiveImage, setProjectActiveImage] = useState<Record<string, number>>({});
+  const [projectActiveImage, setProjectActiveImage] = useState<Record<string, string>>({});
 
   useEffect(() => {
     async function fetchProfile() {
@@ -205,26 +205,33 @@ export default function HomePage() {
               <div className="space-y-4">
                 {projects.map((project) => {
                   const images = getProjectImages(project);
-                  const activeIndex = Math.min(projectActiveImage[project.id] || 0, Math.max(0, images.length - 1));
-                  const activeImage = images[activeIndex];
-                  const activeImageFailed = activeImage ? projectImageStatus[`${project.id}:${activeImage}`] : true;
                   const visibleThumbnails = images.filter((imageUrl) => !projectImageStatus[`${project.id}:${imageUrl}`]);
+                  const requestedImage = projectActiveImage[project.id];
+                  const activeImage = requestedImage && visibleThumbnails.includes(requestedImage)
+                    ? requestedImage
+                    : visibleThumbnails[0];
+                  const activeIndex = activeImage ? images.indexOf(activeImage) : 0;
                   return (
                     <article key={project.id} className="flex min-w-0 flex-col gap-5 rounded-2xl border border-[#e5dfe3] bg-[#fffefe] p-4 sm:p-5">
-                      {(activeImage && !activeImageFailed) || (images.length > 1 && visibleThumbnails.length > 0) ? (
+                      {images.length > 0 ? (
                         <div className="flex w-full min-w-0 flex-col items-center justify-start gap-3 rounded-2xl border border-[#ece7eb] bg-[#fcfafb] p-2 sm:p-3">
-                          {activeImage && !activeImageFailed && (
+                          {activeImage ? (
                             <img
                               src={activeImage}
                               alt={`${project.title} screenshot ${activeIndex + 1}`}
                               onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
                               className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full rounded-xl object-contain"
                             />
+                          ) : (
+                            <div role="status" className="flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-xl text-center text-sm text-[#625c64]">
+                              <ImageIcon aria-hidden="true" className="h-7 w-7 text-[#a29aa2]" />
+                              <span>Images are temporarily unavailable.</span>
+                            </div>
                           )}
                           {images.length > 1 && visibleThumbnails.length > 0 && (
                             <div className="flex max-w-full flex-wrap justify-center gap-2" aria-label={`${project.title} screenshot thumbnails`}>
                               {images.map((imageUrl, imageIndex) => projectImageStatus[`${project.id}:${imageUrl}`] ? null : (
-                                <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeIndex === imageIndex} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageIndex }))} className={`h-14 w-14 overflow-hidden rounded-lg border-2 bg-white p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] ${activeIndex === imageIndex ? "border-[#c5005f]" : "border-[#e5dfe3]"}`}>
+                                <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeImage === imageUrl} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageUrl }))} className={`h-14 w-14 overflow-hidden rounded-lg border-2 bg-white p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f] ${activeIndex === imageIndex ? "border-[#c5005f]" : "border-[#e5dfe3]"}`}>
                                   <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
                                 </button>
                               ))}
