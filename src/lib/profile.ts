@@ -235,5 +235,12 @@ export function getProjects(
   return projects.length > 0 ? projects : [INITIAL_ACADEMY_PROJECT];
 }
 
+export const UPDATED_HEADLINE =
+  "Software Engineer | Founder @ AcademyOS AI | IT Support @ Orascom | Web & Mobile";
+export const UPDATED_HEADLINE_ARABIC =
+  "مهندس برمجيات | مؤسس AcademyOS AI | دعم تقنية المعلومات في أوراسكوم | ويب وموبايل";
+
 export const UPDATED_BIO =
-  "Software Engineer and Flutter Developer focused on building reliable mobile applications, integrating APIs, and delivering practical IT support. I bring a user-first approach to development and technical problem-solving, with an emphasis on clear, dependable digital experiences.";
+  "Software Engineer and Founder of AcademyOS AI, building reliable web and Flutter mobile experiences with thoughtful API integrations. Alongside product development, I provide IT support at Orascom, bringing a practical approach to troubleshooting and dependable, user-focused systems.";
+export const UPDATED_BIO_ARABIC =
+  "مهندس برمجيات ومؤسس AcademyOS AI، أعمل على تطوير منتجات ويب وتطبيقات Flutter موثوقة مع تكاملات API مدروسة. وبجانب تطوير المنتجات، أقدم دعم تقنية المعلومات في أوراسكوم، مع تركيز عملي على حل المشكلات وبناء أنظمة يعتمد عليها المستخدم.";

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, MissingDatabaseUrlError } from "@/db";
 import { profileTable } from "@/db/schema";
-import { INITIAL_ACADEMY_PROJECT, UPDATED_BIO } from "@/lib/profile";
+import { INITIAL_ACADEMY_PROJECT, UPDATED_BIO, UPDATED_HEADLINE } from "@/lib/profile";
 
 export async function POST() {
   try {
@@ -16,7 +16,7 @@ export async function POST() {
         name: "Eng. Ahmed Osman",
         nameHighlight: "Elsisi",
         badge: "IT SPECIALIST",
-        subtitle: "IT Technical Support · Orascom Construction (Contrack FM)",
+        subtitle: UPDATED_HEADLINE,
         bio: UPDATED_BIO,
         avatarUrl: "",
         skills: ["Flutter", "App Developer", "MySQL", "API Integration", "IT Support"],
