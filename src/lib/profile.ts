@@ -152,4 +152,4 @@ export function getProjects(
 }
 
 export const UPDATED_BIO =
-  "I build Flutter mobile apps, integrate APIs, and provide IT technical support.";
+  "Software Engineer and Flutter Developer focused on building reliable mobile applications, integrating APIs, and delivering practical IT support. I bring a user-first approach to development and technical problem-solving, with an emphasis on clear, dependable digital experiences.";

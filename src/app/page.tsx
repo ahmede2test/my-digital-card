@@ -6,19 +6,24 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
   BadgeCheck,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Globe2,
   Image as ImageIcon,
   Maximize2,
   Mail,
   Phone,
+  QrCode,
+  Share2,
   X,
 } from "lucide-react";
 import { faGithub, faLinkedinIn, faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { getProjectImages, getProjects, UPDATED_BIO, type Profile, type Project } from "@/lib/profile";
 import { buildVCard } from "@/lib/vcard";
+import { QRCodeCanvas } from "qrcode.react";
 
 interface BrandDefinition {
   icon: [number, number, string[], string, string | string[]];
@@ -54,10 +59,37 @@ export default function HomePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [showImageModal, setShowImageModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [qrCopied, setQrCopied] = useState(false);
+  const [cardQrUrl, setCardQrUrl] = useState("");
   const [showProjectImageModal, setShowProjectImageModal] = useState<string | null>(null);
   const [projectImageStatus, setProjectImageStatus] = useState<Record<string, boolean>>({});
   const [projectActiveImage, setProjectActiveImage] = useState<Record<string, string>>({});
   const galleryTouchStartX = useRef<number | null>(null);
+
+  function openShareQr() {
+    setCardQrUrl(window.location.href);
+    setQrCopied(false);
+    setShowQrModal(true);
+  }
+
+  function downloadShareQr() {
+    const canvas = document.getElementById("profile-card-qr") as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const downloadLink = document.createElement("a");
+    downloadLink.href = canvas.toDataURL("image/png");
+    downloadLink.download = "ahmed-osman-profile-qr.png";
+    downloadLink.click();
+  }
+
+  async function copyShareLink() {
+    try {
+      await navigator.clipboard.writeText(cardQrUrl);
+      setQrCopied(true);
+    } catch {
+      setQrCopied(false);
+    }
+  }
 
   useEffect(() => {
     async function fetchProfile() {
@@ -80,6 +112,15 @@ export default function HomePage() {
     }
     fetchProfile();
   }, []);
+
+  useEffect(() => {
+    if (!showQrModal) return;
+    function closeQrWithEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowQrModal(false);
+    }
+    window.addEventListener("keydown", closeQrWithEscape);
+    return () => window.removeEventListener("keydown", closeQrWithEscape);
+  }, [showQrModal]);
 
   useEffect(() => {
     if (!showProjectImageModal || !profile) return;
@@ -224,6 +265,9 @@ export default function HomePage() {
                   <button type="button" onClick={() => saveContact(profile)} className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#c5005f] px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#a60050] active:bg-[#8f0045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27232a]">
                     <Download aria-hidden="true" className="h-4 w-4" /> Save Contact
                   </button>
+                  <button type="button" onClick={openShareQr} className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d9cfd8] bg-white px-3 text-xs font-bold text-[#29252d] transition-colors hover:border-[#c5005f] hover:bg-[#fff6fa] hover:text-[#a60050] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]">
+                    <QrCode aria-hidden="true" className="h-4 w-4" /> Share my card
+                  </button>
                 </div>
               </div>
 
@@ -357,7 +401,10 @@ export default function HomePage() {
                         </section>
                       ) : null}
                       <div className="min-w-0 p-4 sm:p-5">
-                        <h3 className="break-words text-lg font-extrabold leading-snug text-[#252229]">{project.title}</h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="break-words text-lg font-extrabold leading-snug text-[#252229]">{project.title}</h3>
+                          {project.title.trim().toLowerCase() === "academyos ai" && <span className="rounded-full border border-[#f1d1df] bg-[#fff2f8] px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#a60050]">Featured project</span>}
+                        </div>
                         <p className="mt-2 break-words text-sm leading-6 text-[#38343b]">{project.description}</p>
                         {(project.demoUrl || project.githubUrl) && (
                           <div className="mt-3 flex flex-wrap gap-2">
@@ -465,6 +512,48 @@ export default function HomePage() {
                   ))}
                 </div>
               )}
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showQrModal && cardQrUrl && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-[#17151a]/75 p-4 backdrop-blur-sm"
+            onClick={() => setShowQrModal(false)}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-label="Share digital business card"
+              initial={{ opacity: 0, scale: 0.96, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              className="w-full max-w-md overflow-hidden rounded-3xl border border-[#ece5eb] bg-white shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-[#eee8ed] px-5 py-4">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#c5005f]">Share my card</p>
+                  <h2 className="mt-1 text-lg font-extrabold text-[#29252d]">Scan to connect</h2>
+                </div>
+                <button type="button" aria-label="Close QR code" onClick={() => setShowQrModal(false)} className="grid h-9 w-9 place-items-center rounded-full border border-[#e8e2e7] text-[#514b54] transition hover:bg-[#f7f3f6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]"><X aria-hidden="true" className="h-4 w-4" /></button>
+              </div>
+              <div className="flex flex-col items-center px-5 pb-5 pt-6 text-center">
+                <div className="rounded-2xl border border-[#f0e9ef] bg-white p-3 shadow-[0_10px_35px_rgba(40,25,35,0.08)]">
+                  <QRCodeCanvas id="profile-card-qr" value={cardQrUrl} size={232} level="H" includeMargin bgColor="#ffffff" fgColor="#252229" />
+                </div>
+                <p className="mt-4 text-sm font-semibold text-[#302c33]">Point your camera at the code to open my digital card.</p>
+                <p className="mt-2 max-w-full break-all rounded-lg bg-[#f8f6f8] px-3 py-2 text-[11px] text-[#625c64]">{cardQrUrl}</p>
+                <div className="mt-4 grid w-full grid-cols-2 gap-2">
+                  <button type="button" onClick={copyShareLink} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#ded6de] bg-white px-3 text-xs font-bold text-[#302c33] transition hover:bg-[#faf7fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]">
+                    {qrCopied ? <Check aria-hidden="true" className="h-4 w-4 text-emerald-600" /> : <Copy aria-hidden="true" className="h-4 w-4" />}{qrCopied ? "Link copied" : "Copy link"}
+                  </button>
+                  <button type="button" onClick={downloadShareQr} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#c5005f] px-3 text-xs font-bold text-white transition hover:bg-[#a60050] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252229]">
+                    <Download aria-hidden="true" className="h-4 w-4" /> Download QR
+                  </button>
+                </div>
+              </div>
             </motion.section>
           </motion.div>
         )}

@@ -7,12 +7,14 @@ import { projectImageListsMatch } from "@/lib/project-image-urls";
 
 const LEGACY_SEED_BIO =
   "Architecting and developing smart, high-performance mobile applications with premium, user-centric UI/UX design layouts. Explore my professional networks and connect with me directly.";
+const PREVIOUS_DEFAULT_BIO =
+  "I build Flutter mobile apps, integrate APIs, and provide IT technical support.";
 
 function profileResponse(profile: (typeof profileTable.$inferSelect) | undefined) {
   if (!profile) return null;
   return {
     ...profile,
-    bio: profile.bio === LEGACY_SEED_BIO ? UPDATED_BIO : profile.bio,
+    bio: profile.bio === LEGACY_SEED_BIO || profile.bio === PREVIOUS_DEFAULT_BIO ? UPDATED_BIO : profile.bio,
     projects: getProjects({
       projects: profile.links?.projects,
       links: profile.links,
