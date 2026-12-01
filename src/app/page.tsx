@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
+  BadgeCheck,
   Download,
   Globe2,
   Image as ImageIcon,
@@ -124,12 +125,14 @@ export default function HomePage() {
                   type="button"
                   aria-label={`View ${fullName}'s profile photo`}
                   onClick={() => setShowImageModal(true)}
-                  className="group relative h-[84px] w-[84px] shrink-0 rounded-full bg-[#c5005f] p-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c5005f]"
+                  className="group relative h-[76px] w-[76px] shrink-0 rounded-full bg-[#c5005f] p-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c5005f] sm:h-[88px] sm:w-[88px]"
                 >
                   <span className="block h-full w-full overflow-hidden rounded-full border-2 border-white bg-[#f3f0f2]">
                     <img src={avatarSrc} alt={fullName} className="h-full w-full object-cover" />
                   </span>
-                  <span className="absolute bottom-1 left-1 h-4 w-4 rounded-full border-[3px] border-white bg-emerald-600" />
+                  <span role="img" aria-label="Profile verification badge" className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full border-[3px] border-white bg-[#1684f8] text-white shadow-sm">
+                    <BadgeCheck aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.7} />
+                  </span>
                 </button>
                 <div className="min-w-0 pt-1">
                   <h1 className="break-words text-[22px] font-extrabold leading-tight tracking-[-0.035em] text-[#252229] sm:text-[27px]">
