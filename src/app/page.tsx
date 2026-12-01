@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- profile and project images can use arbitrary user-managed URLs. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
@@ -57,6 +57,7 @@ export default function HomePage() {
   const [showProjectImageModal, setShowProjectImageModal] = useState<string | null>(null);
   const [projectImageStatus, setProjectImageStatus] = useState<Record<string, boolean>>({});
   const [projectActiveImage, setProjectActiveImage] = useState<Record<string, string>>({});
+  const galleryTouchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     async function fetchProfile() {
@@ -288,9 +289,20 @@ export default function HomePage() {
                               {activeImage && <button type="button" aria-label="View screenshot full screen" onClick={() => setShowProjectImageModal(project.id)} className="grid h-8 w-8 place-items-center rounded-lg bg-[#29252d] text-white transition hover:bg-[#c5005f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]"><Maximize2 aria-hidden="true" className="h-4 w-4" /></button>}
                             </div>
                           </div>
-                          <div className="flex min-h-[180px] items-center justify-center bg-[linear-gradient(135deg,#f4f1f4_0%,#eae6eb_100%)] px-2 py-3 sm:min-h-[240px] sm:px-5 sm:py-5">
+                          <div
+                            onTouchStart={(event) => { galleryTouchStartX.current = event.touches[0]?.clientX ?? null; }}
+                            onTouchEnd={(event) => {
+                              const startX = galleryTouchStartX.current;
+                              galleryTouchStartX.current = null;
+                              if (startX === null || visibleThumbnails.length < 2) return;
+                              const distance = event.changedTouches[0].clientX - startX;
+                              if (Math.abs(distance) > 42) selectProjectImage(distance < 0 ? 1 : -1);
+                            }}
+                            onTouchCancel={() => { galleryTouchStartX.current = null; }}
+                            className="flex min-h-[180px] touch-pan-y items-center justify-center bg-[linear-gradient(135deg,#f4f1f4_0%,#eae6eb_100%)] px-2 py-3 sm:min-h-[240px] sm:px-5 sm:py-5"
+                          >
                             {activeImage ? (
-                              <button type="button" aria-label={`Expand ${project.title} screenshot ${activeIndex + 1}`} onClick={() => setShowProjectImageModal(project.id)} className="flex w-full items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5005f]">
+                              <div className="flex w-full items-center justify-center rounded-lg">
                                 <motion.img
                                   key={activeImage}
                                   src={activeImage}
@@ -301,7 +313,7 @@ export default function HomePage() {
                                   onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
                                   className="h-auto w-auto max-h-[62vh] max-w-full rounded-md object-contain shadow-[0_14px_35px_rgba(31,26,35,0.16)] sm:rounded-lg"
                                 />
-                              </button>
+                              </div>
                             ) : (
                               <div role="status" className="flex min-h-40 w-full flex-col items-center justify-center gap-2 text-center text-sm text-[#625c64]">
                                 <ImageIcon aria-hidden="true" className="h-7 w-7 text-[#a29aa2]" />
@@ -310,13 +322,17 @@ export default function HomePage() {
                             )}
                           </div>
                           {visibleThumbnails.length > 1 && (
-                            <div className="flex w-full gap-2 overflow-x-auto border-t border-[#e8e2e7] bg-white px-3 py-3 sm:px-5" aria-label={`${project.title} screenshot thumbnails`}>
-                              {images.map((imageUrl, imageIndex) => projectImageStatus[`${project.id}:${imageUrl}`] ? null : (
-                                <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={`Show ${project.title} image ${imageIndex + 1}`} aria-pressed={activeImage === imageUrl} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageUrl }))} className={`group flex w-[88px] shrink-0 flex-col gap-1 rounded-lg border p-1 text-left transition sm:w-[104px] ${activeImage === imageUrl ? "border-[#c5005f] bg-[#fff2f8]" : "border-[#ebe6eb] bg-white hover:border-[#c9bdc7]"}`}>
-                                  <span className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-md bg-[#f1edf2]">
-                                    <img src={imageUrl} alt="" onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${imageUrl}`]: true }))} className="h-full w-full object-contain" />
-                                  </span>
-                                  <span className={`truncate px-0.5 text-[8px] font-bold uppercase tracking-wide ${activeImage === imageUrl ? "text-[#a60050]" : "text-[#625c64]"}`}>{imageIndex === 0 ? "Cover" : `Image ${imageIndex + 1}`}</span>
+                            <div className="flex min-h-12 items-center justify-center gap-2.5 border-t border-[#e8e2e7] bg-white px-3 py-2.5" role="group" aria-label={`${project.title} image pagination`}>
+                              {visibleThumbnails.map((imageUrl, imageIndex) => (
+                                <button
+                                  key={`${imageUrl}-${imageIndex}`}
+                                  type="button"
+                                  aria-label={`Show image ${imageIndex + 1} of ${visibleThumbnails.length}`}
+                                  aria-current={activeImage === imageUrl ? "true" : undefined}
+                                  onClick={() => setProjectActiveImage((previous) => ({ ...previous, [project.id]: imageUrl }))}
+                                  className={`h-2.5 rounded-full transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c5005f] ${activeImage === imageUrl ? "w-7 bg-[#c5005f]" : "w-2.5 bg-[#d5cdd5] hover:bg-[#a99eaa]"}`}
+                                >
+                                  <span className="sr-only">Image {imageIndex + 1}</span>
                                 </button>
                               ))}
                             </div>
