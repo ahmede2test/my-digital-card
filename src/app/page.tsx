@@ -237,7 +237,7 @@ export default function HomePage() {
   const galleryTouchStartX = useRef<number | null>(null);
 
   function openShareQr() {
-    setCardQrUrl(window.location.href);
+    setCardQrUrl(window.location.origin);
     setQrCopied(false);
     setShowQrModal(true);
   }
