@@ -22,8 +22,8 @@ export const metadata: Metadata = {
     description: cardDescription,
     images: [
       {
-        url: "/uploads/og-card-large-v5.jpg",
-        secureUrl: "https://my-digital-card-6q9p.vercel.app/uploads/og-card-large-v5.jpg",
+        url: "/uploads/og-card-portrait-v6.jpg",
+        secureUrl: "https://my-digital-card-6q9p.vercel.app/uploads/og-card-portrait-v6.jpg",
         type: "image/jpeg",
         width: 1200,
         height: 630,
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: cardTitle,
     description: cardDescription,
-    images: ["/uploads/og-card-large-v5.jpg"],
+    images: ["/uploads/og-card-portrait-v6.jpg"],
   },
   icons: {
     icon: "/uploads/icon.png?v=3",
