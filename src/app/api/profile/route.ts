@@ -36,6 +36,8 @@ function verifiedProfileResponse(profile: (typeof profileTable.$inferSelect) | u
 const ACADEMY_COVER_MIGRATION_VERSION = 1;
 const ITQAN_PROJECT_MIGRATION_VERSION = 1;
 const GITHUB_PROJECT_SEEDS_VERSION = 1;
+const PROFILE_PHOTO_MIGRATION_VERSION = 1;
+const LEGACY_GITHUB_AVATAR = "https://avatars.githubusercontent.com/u/178803253?v=4";
 const BUNDLED_PROJECT_SEED_IDS = new Set([
   INITIAL_ITQAN_PROJECT.id,
   ...INITIAL_GITHUB_PROJECTS.map((project) => project.id),
@@ -75,11 +77,32 @@ async function migrateAcademyCover(profile: typeof profileTable.$inferSelect) {
   }
 }
 
+async function migrateProfilePhoto(profile: typeof profileTable.$inferSelect) {
+  const links = profile.links || {};
+  if ((links.profilePhotoMigrationVersion || 0) >= PROFILE_PHOTO_MIGRATION_VERSION) return profile;
+
+  const avatarUrl = profile.avatarUrl === LEGACY_GITHUB_AVATAR ? "/uploads/ahmed-elsisi-profile.png" : profile.avatarUrl;
+  const migratedLinks = { ...links, profilePhotoMigrationVersion: PROFILE_PHOTO_MIGRATION_VERSION };
+
+  try {
+    const [updated] = await getDb()
+      .update(profileTable)
+      .set({ avatarUrl, links: migratedLinks, updatedAt: new Date() })
+      .where(eq(profileTable.id, profile.id))
+      .returning();
+    return updated || { ...profile, avatarUrl, links: migratedLinks };
+  } catch {
+    // Keep serving the selected photo even if the migration marker cannot be persisted.
+    return { ...profile, avatarUrl, links: migratedLinks };
+  }
+}
+
 export async function GET() {
   try {
     const profiles = await getDb().select().from(profileTable).limit(1);
     const profile = profiles[0];
-    const migratedProfile = profile ? await migrateAcademyCover(profile) : undefined;
+    const coverMigratedProfile = profile ? await migrateAcademyCover(profile) : undefined;
+    const migratedProfile = coverMigratedProfile ? await migrateProfilePhoto(coverMigratedProfile) : undefined;
     return NextResponse.json({ profile: profileResponse(migratedProfile) }, { status: 200 });
   } catch (error) {
     if (error instanceof MissingDatabaseUrlError) return NextResponse.json({ error: error.message }, { status: 503 });

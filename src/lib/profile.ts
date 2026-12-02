@@ -44,6 +44,8 @@ export interface ProfileLinks {
   itqanProjectMigrationVersion?: number;
   /** Version of the one-time GitHub portfolio project seeds applied to existing profiles. */
   githubProjectSeedsVersion?: number;
+  /** Version of the one-time profile photo update applied to existing profiles. */
+  profilePhotoMigrationVersion?: number;
   /** Legacy data: retained for migration into `projects`. */
   featuredProject?: FeaturedProject;
 }
