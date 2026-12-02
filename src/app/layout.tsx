@@ -22,11 +22,11 @@ export const metadata: Metadata = {
     description: cardDescription,
     images: [
       {
-        url: "/uploads/og-card-original-v4.jpg",
-        secureUrl: "https://my-digital-card-6q9p.vercel.app/uploads/og-card-original-v4.jpg",
+        url: "/uploads/og-card-large-v5.jpg",
+        secureUrl: "https://my-digital-card-6q9p.vercel.app/uploads/og-card-large-v5.jpg",
         type: "image/jpeg",
-        width: 960,
-        height: 357,
+        width: 1200,
+        height: 630,
         alt: "Eng. Ahmed Elsisi — Software Engineer, Founder at AcademyOS AI, IT Support at Orascom",
       },
     ],
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: cardTitle,
     description: cardDescription,
-    images: ["/uploads/og-card-original-v4.jpg"],
+    images: ["/uploads/og-card-large-v5.jpg"],
   },
   icons: {
     icon: "/uploads/icon.png?v=3",
