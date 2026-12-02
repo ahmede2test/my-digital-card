@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const cardTitle = "Eng. Ahmed Elsisi | Software Engineer";
+const cardTitle = "Eng. Ahmed Elsisi | Digital Business Card";
 const cardDescription =
-  "Meet Eng. Ahmed Elsisi — Software Engineer, Founder at AcademyOS AI, and IT Support at Orascom. Explore selected web and mobile work and connect.";
+  "Software Engineer · Founder @ AcademyOS AI · IT Support @ Orascom. Explore selected work and connect.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://my-digital-card-6q9p.vercel.app"),
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     description: cardDescription,
     images: [
       {
-        url: "/uploads/og-card-profile.png",
+        url: "/uploads/og-card-whatsapp.jpg",
         width: 1200,
         height: 630,
         alt: "Eng. Ahmed Elsisi — Software Engineer, Founder at AcademyOS AI, IT Support at Orascom",
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: cardTitle,
     description: cardDescription,
-    images: ["/uploads/og-card-profile.png"],
+    images: ["/uploads/og-card-whatsapp.jpg"],
   },
   icons: {
     icon: "/uploads/icon.png?v=3",
