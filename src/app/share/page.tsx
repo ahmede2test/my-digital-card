@@ -4,7 +4,7 @@ import HomePage from "../page";
 const title = "Eng. Ahmed Elsisi | Digital Business Card";
 const description =
   "Software Engineer · Founder @ AcademyOS AI · IT Support @ Orascom. Explore selected work and connect.";
-const previewImage = "https://my-digital-card-6q9p.vercel.app/uploads/og-card-large-v5.jpg";
+const previewImage = "https://my-digital-card-6q9p.vercel.app/uploads/og-card-portrait-v6.jpg";
 
 export const metadata: Metadata = {
   title,
