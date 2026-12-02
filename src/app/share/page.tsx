@@ -4,7 +4,7 @@ import HomePage from "../page";
 const title = "Eng. Ahmed Elsisi | Digital Business Card";
 const description =
   "Software Engineer · Founder @ AcademyOS AI · IT Support @ Orascom. Explore selected work and connect.";
-const previewImage = "https://my-digital-card-6q9p.vercel.app/uploads/og-card-hero-v3.jpg";
+const previewImage = "https://my-digital-card-6q9p.vercel.app/uploads/og-card-original-v4.jpg";
 
 export const metadata: Metadata = {
   title,
@@ -24,8 +24,8 @@ export const metadata: Metadata = {
         url: previewImage,
         secureUrl: previewImage,
         type: "image/jpeg",
-        width: 1200,
-        height: 630,
+        width: 960,
+        height: 357,
         alt: "Ahmed Elsisi's professional digital business card and portrait",
       },
     ],
