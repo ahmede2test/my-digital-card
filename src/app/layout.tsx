@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     description: cardDescription,
     images: [
       {
-        url: "/uploads/og-card.png",
+        url: "/uploads/og-card-profile.png",
         width: 1200,
         height: 630,
         alt: "Eng. Ahmed Elsisi — Software Engineer, Founder at AcademyOS AI, IT Support at Orascom",
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: cardTitle,
     description: cardDescription,
-    images: ["/uploads/og-card.png"],
+    images: ["/uploads/og-card-profile.png"],
   },
   icons: {
     icon: "/uploads/icon.png?v=3",
