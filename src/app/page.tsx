@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- profile and project images can use arbitrary user-managed URLs. */
 
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -32,6 +31,7 @@ import {
 } from "@/lib/profile";
 import { buildVCard } from "@/lib/vcard";
 import { QRCodeCanvas } from "qrcode.react";
+import { ProgressiveImage } from "@/components/progressive-image";
 
 interface BrandDefinition {
   icon: [number, number, string[], string, string | string[]];
@@ -330,9 +330,29 @@ export default function HomePage() {
 
   if (loading) {
     return (
-      <main lang={language} dir={isArabic ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-[#f8f6f7] text-[#37333a]">
-        <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#c5005f] border-t-transparent" aria-label={text.loading} />
-        <span className="sr-only">{text.loading}</span>
+      <main lang={language} dir={isArabic ? "rtl" : "ltr"} aria-label={text.loading} className="min-h-screen bg-[#f8f6f7] px-4 py-6 text-[#252229] sm:px-6 sm:py-10">
+        <div className="mx-auto w-full max-w-6xl animate-pulse">
+          <div className="mb-6 flex items-center justify-between sm:mb-8">
+            <div className="space-y-2"><div className="h-3 w-28 rounded-full bg-[#e6dfe4]" /><div className="h-3 w-40 rounded-full bg-[#ebe6ea]" /></div>
+            <div className="h-9 w-24 rounded-full bg-white shadow-sm" />
+          </div>
+          <div className="grid items-start gap-5 lg:grid-cols-[0.94fr_1.06fr] lg:gap-6">
+            <section className="overflow-hidden rounded-[28px] border border-[#e6dfe4] bg-white shadow-[0_18px_55px_rgba(40,25,35,0.05)]">
+              <div className="h-24 bg-gradient-to-r from-[#dce5ec] via-[#e8e2e7] to-[#e8dfe7] sm:h-28" />
+              <div className="space-y-6 p-5 sm:p-8">
+                <div className="flex items-center gap-4"><div className="h-[76px] w-[76px] shrink-0 rounded-full bg-[#eee9ed] sm:h-[88px] sm:w-[88px]" /><div className="min-w-0 flex-1 space-y-3"><div className="h-6 max-w-64 rounded-full bg-[#e8e2e7]" /><div className="h-4 max-w-72 rounded-full bg-[#eee9ed]" /></div></div>
+                <div className="h-px bg-[#eee9ed]" />
+                <div className="space-y-2"><div className="h-3 w-full rounded-full bg-[#eee9ed]" /><div className="h-3 w-11/12 rounded-full bg-[#eee9ed]" /><div className="h-3 w-3/4 rounded-full bg-[#eee9ed]" /></div>
+                <div className="grid grid-cols-2 gap-2.5"><div className="h-11 rounded-xl bg-[#eee9ed]" /><div className="h-11 rounded-xl bg-[#eee9ed]" /><div className="col-span-2 h-11 rounded-xl bg-[#f1e7ec]" /><div className="col-span-2 h-11 rounded-xl bg-[#eee9ed]" /></div>
+              </div>
+            </section>
+            <section className="rounded-[28px] border border-[#e6dfe4] bg-white p-5 shadow-[0_18px_55px_rgba(40,25,35,0.05)] sm:p-8">
+              <div className="mb-5 space-y-2"><div className="h-3 w-24 rounded-full bg-[#f1e0e8]" /><div className="h-7 w-48 rounded-full bg-[#e8e2e7]" /><div className="h-3 w-64 max-w-full rounded-full bg-[#eee9ed]" /></div>
+              <div className="space-y-4">{[0, 1].map((item) => <div key={item} className="overflow-hidden rounded-2xl border border-[#e5dfe3]"><div className="h-12 border-b border-[#eee9ed] bg-[#faf9fa]" /><div className="h-44 bg-gradient-to-br from-[#f0edf0] via-[#e9e5e9] to-[#f4f1f4] sm:h-56" /><div className="space-y-3 p-4"><div className="h-4 w-40 rounded-full bg-[#e8e2e7]" /><div className="h-3 w-full rounded-full bg-[#eee9ed]" /><div className="h-3 w-4/5 rounded-full bg-[#eee9ed]" /></div></div>)}</div>
+            </section>
+          </div>
+          <span className="sr-only">{text.loading}</span>
+        </div>
       </main>
     );
   }
@@ -395,7 +415,7 @@ export default function HomePage() {
             className="min-w-0 overflow-hidden rounded-[28px] border border-[#e6dfe4] bg-white shadow-[0_18px_55px_rgba(40,25,35,0.07)]"
           >
             <div aria-hidden="true" className="relative h-24 overflow-hidden bg-[#0d1530] sm:h-28">
-              <img src="/uploads/profile-professional-cover.webp" alt="" className="h-full w-full object-cover object-center" />
+              <ProgressiveImage src="/uploads/profile-professional-cover.webp" alt="" priority frameClassName="absolute inset-0 h-full w-full" imageClassName="h-full w-full object-cover object-center" sizes="(max-width: 1024px) 100vw, 500px" />
               <div className="absolute inset-0 bg-gradient-to-r from-[#0b1328]/30 via-transparent to-[#c5005f]/20" />
             </div>
             <div className="p-5 sm:p-8">
@@ -407,7 +427,7 @@ export default function HomePage() {
                   className="group relative h-[76px] w-[76px] shrink-0 rounded-full bg-[#c5005f] p-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c5005f] sm:h-[88px] sm:w-[88px]"
                 >
                   <span className="block h-full w-full overflow-hidden rounded-full border-2 border-white bg-[#f3f0f2]">
-                    <img src={avatarSrc} alt={fullName} onError={(event) => { event.currentTarget.src = "/uploads/profile-avatar-art.webp"; }} className="h-full w-full object-cover" />
+                    <ProgressiveImage key={avatarSrc} src={avatarSrc} alt={fullName} priority frameClassName="h-full w-full rounded-full" imageClassName="h-full w-full rounded-full object-cover" sizes="88px" onError={(event) => { event.currentTarget.src = "/uploads/profile-avatar-art.webp"; }} />
                   </span>
                   <span role="img" aria-label={isArabic ? "شارة توثيق الملف الشخصي" : "Profile verification badge"} className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full border-[3px] border-white bg-[#1684f8] text-white shadow-sm">
                     <BadgeCheck aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.7} />
@@ -562,18 +582,15 @@ export default function HomePage() {
                             className="flex min-h-[180px] touch-pan-y items-center justify-center bg-[linear-gradient(135deg,#f4f1f4_0%,#eae6eb_100%)] px-2 py-3 sm:min-h-[240px] sm:px-5 sm:py-5"
                           >
                             {activeImage ? (
-                              <div className="flex w-full items-center justify-center rounded-lg">
-                                <motion.img
-                                  key={activeImage}
-                                  src={activeImage}
-                                  alt={projectMediaAlt(project, activeIndex, language)}
-                                  initial={{ opacity: 0, scale: 0.99 }}
-                                  animate={{ opacity: 1, scale: 1 }}
-                                  transition={{ duration: 0.22, ease: "easeOut" }}
-                                  onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
-                                  className="h-auto w-auto max-h-[62vh] max-w-full rounded-md object-contain shadow-[0_14px_35px_rgba(31,26,35,0.16)] sm:rounded-lg"
-                                />
-                              </div>
+                              <ProgressiveImage
+                                key={activeImage}
+                                src={activeImage}
+                                alt={projectMediaAlt(project, activeIndex, language)}
+                                frameClassName="flex h-[180px] w-full items-center justify-center rounded-lg sm:h-[240px]"
+                                imageClassName="h-full w-full rounded-md object-contain shadow-[0_14px_35px_rgba(31,26,35,0.16)] sm:rounded-lg"
+                                sizes="(max-width: 768px) 92vw, 560px"
+                                onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${project.id}:${activeImage}`]: true }))}
+                              />
                             ) : (
                               <div role="status" className="flex min-h-40 w-full flex-col items-center justify-center gap-2 text-center text-sm text-[#625c64]">
                                 <ImageIcon aria-hidden="true" className="h-7 w-7 text-[#a29aa2]" />
@@ -647,7 +664,7 @@ export default function HomePage() {
               onClick={(event) => event.stopPropagation()}
             >
               <button type="button" aria-label={text.closeProfileImage} onClick={() => setShowImageModal(false)} className="absolute right-3 top-3 z-10 rounded-full bg-black/70 p-2 text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><X aria-hidden="true" className="h-5 w-5" /></button>
-              <img src={avatarSrc} alt={fullName} onError={(event) => { event.currentTarget.src = "/uploads/profile-avatar-art.webp"; }} className="h-auto max-h-[86dvh] w-auto max-w-[88vw] rounded-2xl object-contain" />
+              <ProgressiveImage key={avatarSrc} src={avatarSrc} alt={fullName} priority frameClassName="flex h-[min(78dvh,700px)] w-[min(88vw,900px)] items-center justify-center rounded-2xl" imageClassName="h-full w-full rounded-2xl object-contain" sizes="(max-width: 768px) 88vw, 900px" onError={(event) => { event.currentTarget.src = "/uploads/profile-avatar-art.webp"; }} />
             </motion.div>
           </motion.div>
         )}
@@ -679,11 +696,15 @@ export default function HomePage() {
               </div>
               <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_center,#37333c_0%,#211f25_75%)] p-3 sm:p-6">
                 {projectModalImage ? (
-                  <img
+                  <ProgressiveImage
+                    key={projectModalImage}
                     src={projectModalImage}
                     alt={projectMediaAlt(projectModal, projectModalIndex, language)}
+                    priority
+                    frameClassName="flex h-[68dvh] w-full items-center justify-center rounded-lg sm:rounded-xl"
+                    imageClassName="h-full w-full rounded-lg object-contain shadow-2xl sm:rounded-xl"
+                    sizes="(max-width: 768px) 96vw, 1152px"
                     onError={() => setProjectImageStatus((previous) => ({ ...previous, [`${projectModal.id}:${projectModalImage}`]: true }))}
-                    className="max-h-[68dvh] max-w-full rounded-lg object-contain shadow-2xl sm:rounded-xl"
                   />
                 ) : (
                   <p role="status" className="text-center text-sm text-white/70">{text.projectImagesUnavailable}</p>
@@ -709,7 +730,7 @@ export default function HomePage() {
                 <div className="flex shrink-0 gap-2 overflow-x-auto border-t border-white/10 px-4 py-3 sm:px-6">
                   {projectModalImages.map((imageUrl, imageIndex) => (
                     <button key={`${imageUrl}-${imageIndex}`} type="button" aria-label={isArabic ? `فتح الصورة ${imageIndex + 1}` : `${text.openImage} ${imageIndex + 1}`} aria-pressed={projectModalImage === imageUrl} onClick={() => setProjectActiveImage((previous) => ({ ...previous, [projectModal.id]: imageUrl }))} className={`h-12 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-white/5 p-0.5 transition sm:h-14 sm:w-24 ${projectModalImage === imageUrl ? "border-[#ff4c9d]" : "border-white/15 hover:border-white/40"}`}>
-                    <img src={imageUrl} alt="" className="h-full w-full rounded-md object-contain" />
+                    <ProgressiveImage key={imageUrl} src={imageUrl} alt="" frameClassName="h-full w-full rounded-md bg-white/5" imageClassName="h-full w-full rounded-md object-contain" />
                   </button>
                   ))}
                 </div>
